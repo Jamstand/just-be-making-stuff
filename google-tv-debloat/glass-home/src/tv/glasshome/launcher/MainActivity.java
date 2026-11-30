@@ -171,6 +171,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     private LinearLayout column;
     private RollingClock clock;
     private TextView dateView;
+    private TextView weatherView;
+    private boolean weatherLoading = false;
     private RowSection activeRow;
     private FrameLayout settingsOverlay;
     private FrameLayout themeOverlay;
@@ -273,6 +275,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         loadVideos(false);
         loadTvRows();
         checkForUpdateQuietly();
+        refreshWeather(false);
     }
 
     @Override
@@ -394,7 +397,17 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         date.setTypeface(Fonts.textMedium(this));
         date.setPadding(dp(4), 0, 0, dp(4));
         dateView = date;
-        clockBlock.addView(date);
+        // Weather sits on the same line as the date, set apart by space alone.
+        LinearLayout dateLine = new LinearLayout(this);
+        dateLine.setOrientation(LinearLayout.HORIZONTAL);
+        dateLine.addView(date);
+        weatherView = new TextView(this);
+        weatherView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        weatherView.setTypeface(Fonts.textRegular(this));
+        weatherView.setPadding(dp(16), 0, 0, dp(4));
+        weatherView.setText(prefs.text(Weather.PREF_TEXT));
+        dateLine.addView(weatherView);
+        clockBlock.addView(dateLine);
 
         clock = new RollingClock(this);
         clock.setSizePx(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, CLOCK_SP,
@@ -795,6 +808,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         }
         if (dateView != null) {
             dateView.setTextColor((lamp & 0x00FFFFFF) | 0xC0000000);
+        }
+        if (weatherView != null) {
+            weatherView.setTextColor((lamp & 0x00FFFFFF) | 0x99000000);
         }
     }
 
@@ -2048,6 +2064,30 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
                     }
                 });
 
+        addSettingsHeading(list, "Sound");
+        addSettingsLine(list, "Sound profile", SystemSettings.profileName(prefs),
+                this::chooseSoundProfile);
+        String[] surroundNames = {"Auto", "Off (stereo)", "Always"};
+        int surround = SystemSettings.surround(this);
+        addSettingsLine(list, "Surround sound",
+                surround >= 0 && surround < 3 ? surroundNames[surround] : "Manual",
+                this::chooseSurround);
+        addSettingsLine(list, "Speakers, soundbar and audio output", "Open",
+                () -> openSystemScreen(Settings.ACTION_SOUND_SETTINGS));
+        addSettingsLine(list, "Bluetooth headphones", "Open",
+                () -> openSystemScreen(Settings.ACTION_BLUETOOTH_SETTINGS));
+
+        addSettingsHeading(list, "Picture");
+        String[] rateNames = {"Off", "Seamless only", "Always"};
+        int rate = SystemSettings.frameRate(this);
+        addSettingsLine(list, "Match frame rate",
+                !SystemSettings.frameRateSupported() ? "Needs Android 12"
+                        : (rate >= 0 && rate < 3 ? rateNames[rate] : "Seamless only"),
+                this::chooseFrameRate);
+        String place = prefs.text(Weather.PREF_PLACE);
+        addSettingsLine(list, "Weather by the clock", place.isEmpty() ? "Off" : place,
+                this::chooseWeatherPlace);
+
         addSettingsHeading(list, "TV");
         addSettingsLine(list, "Mute Disney+, Hulu and HBO Max ads (experimental)",
                 isAdMuterOn() ? "On" : "Off", this::toggleAdMuter);
@@ -2255,6 +2295,149 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         }
     }
 
+    // --- Sound, picture and weather choices from Customize ---
+
+    private void chooseSoundProfile() {
+        String[] items = new String[SystemSettings.PROFILES.length];
+        for (int i = 0; i < items.length; i++) {
+            items[i] = SystemSettings.PROFILE_NAMES[i] + "\n" + SystemSettings.PROFILE_NOTES[i];
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Sound profile")
+                .setItems(items, (dialog, which) -> {
+                    if (SystemSettings.applyProfile(this, prefs, SystemSettings.PROFILES[which])) {
+                        toast(SystemSettings.PROFILE_NAMES[which] + " is on");
+                    } else {
+                        notAllowedYet();
+                    }
+                    refreshSettingsPanel();
+                })
+                .show();
+    }
+
+    private void chooseSurround() {
+        String[] items = {
+            "Auto\nThe TV and soundbar decide",
+            "Off (stereo)\nClearer speech on TV speakers",
+            "Always\nOnly if your soundbar handles Dolby; otherwise sound can cut out",
+        };
+        int[] values = {SystemSettings.SURROUND_AUTO, SystemSettings.SURROUND_OFF,
+            SystemSettings.SURROUND_ALWAYS};
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Surround sound")
+                .setItems(items, (dialog, which) -> {
+                    if (SystemSettings.setSurround(this, values[which])) {
+                        prefs.saveText(SystemSettings.PREF_PROFILE, ""); // Now a custom mix.
+                    } else {
+                        notAllowedYet();
+                    }
+                    refreshSettingsPanel();
+                })
+                .show();
+    }
+
+    private void chooseFrameRate() {
+        if (!SystemSettings.frameRateSupported()) {
+            toast("This TV runs an Android version without this setting");
+            return;
+        }
+        String[] items = {
+            "Off\nNo black flash when videos start or stop",
+            "Seamless only\nSwitch only when the TV can do it without a flash",
+            "Always\nSmoothest film motion, with a short black flash on switching",
+        };
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Match frame rate")
+                .setItems(items, (dialog, which) -> {
+                    if (!SystemSettings.setFrameRate(this, which)) {
+                        notAllowedYet();
+                    }
+                    refreshSettingsPanel();
+                })
+                .show();
+    }
+
+    private void chooseWeatherPlace() {
+        final android.widget.EditText field = new android.widget.EditText(this);
+        field.setSingleLine(true);
+        field.setHint("City or ZIP code");
+        field.setText(prefs.text(Weather.PREF_PLACE));
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Weather by the clock")
+                .setMessage("Leave it empty to turn the weather off")
+                .setView(field)
+                .setPositiveButton("Save", (dialog, which) -> setWeatherPlace(field.getText().toString()))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void setWeatherPlace(final String query) {
+        if (network.isShutdown()) {
+            return;
+        }
+        network.execute(() -> {
+            String result;
+            boolean ok = true;
+            try {
+                result = Weather.setPlace(prefs, query);
+                Weather.refresh(prefs);
+            } catch (Exception e) {
+                ok = false;
+                result = e.getMessage() != null ? e.getMessage() : "Could not look that up";
+            }
+            final boolean found = ok;
+            final String message = result;
+            runOnUiThread(() -> {
+                weatherView.setText(prefs.text(Weather.PREF_TEXT));
+                toast(!found ? message : (message.isEmpty() ? "Weather is off" : "Weather for " + message));
+                refreshSettingsPanel();
+            });
+        });
+    }
+
+    /** Fetches the weather if it is older than half an hour (or always, when forced). */
+    private void refreshWeather(boolean force) {
+        if (prefs.text(Weather.PREF_PLACE).isEmpty()) {
+            weatherView.setText("");
+            return;
+        }
+        boolean fresh = System.currentTimeMillis() - prefs.time(Weather.PREF_TIME) < Weather.REFRESH_MS;
+        if ((fresh && !force) || weatherLoading || network.isShutdown()) {
+            weatherView.setText(prefs.text(Weather.PREF_TEXT));
+            return;
+        }
+        weatherLoading = true;
+        network.execute(() -> {
+            try {
+                Weather.refresh(prefs);
+            } catch (Exception e) {
+                // Keep the last reading on screen; try again next time.
+            }
+            runOnUiThread(() -> {
+                weatherLoading = false;
+                weatherView.setText(prefs.text(Weather.PREF_TEXT));
+            });
+        });
+    }
+
+    /** Redraws Customize so each line shows its new value, if it is open. */
+    private void refreshSettingsPanel() {
+        if (isSettingsOpen()) {
+            View focused = getCurrentFocus();
+            int position = 0;
+            ViewGroup list = focused != null && focused.getParent() instanceof ViewGroup
+                    ? (ViewGroup) focused.getParent() : null;
+            if (list != null) {
+                for (int i = 0; i < list.getChildCount() && list.getChildAt(i) != focused; i++) {
+                    if (list.getChildAt(i).isFocusable()) {
+                        position++;
+                    }
+                }
+            }
+            openSettings(position);
+        }
+    }
+
     /** The phone page changed something; show it here. Called from a server thread. */
     @Override
     public void onPhoneChange(final String what) {
@@ -2270,6 +2453,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
                 loadVideos(true);
             } else if (what.equals("update")) {
                 startUpdateCheck(true);
+            } else if (what.equals("weather")) {
+                refreshWeather(true);
             }
         });
     }

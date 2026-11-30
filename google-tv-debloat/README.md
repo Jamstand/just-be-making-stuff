@@ -95,6 +95,16 @@ is a design mockup of it, not a photo of the real app.
     default, and the screensaver follows the same setting).
   - *Rows*: show, hide or reorder each home-screen row (Favorites always shows).
   - *Hidden apps*: brings back apps hidden from All Apps.
+  - *Sound*: a *Sound profile* (Movie night: surround decided by the TV and frame
+    rate matching; Late night: plain stereo for clear speech at low volume; Music:
+    plain stereo and no screensaver), *Surround sound* (Auto, Off for stereo, or
+    Always for Dolby soundbars), and shortcuts to the TV's speaker and soundbar
+    settings and to Bluetooth headphones. These change the Chromecast's own
+    settings, so they apply to every app.
+  - *Picture*: *Match frame rate* (Off, Seamless only, Always; Android 12 and
+    newer). Off stops the short black flash when videos start or stop.
+  - *Weather by the clock*: a city or ZIP code; the temperature and conditions
+    appear beside the date, from Open-Meteo (free, no key), refreshed every half hour.
   - *Mute Disney+, Hulu and HBO Max ads* and *Glass Home screensaver*: on/off switches.
   - *Check for updates*: see below.
 - **Favorites row:** your main apps. The focused one grows and shows its name.

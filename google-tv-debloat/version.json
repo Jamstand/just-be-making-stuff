@@ -1,6 +1,6 @@
 {
-  "versionCode": 17,
-  "versionName": "1.16",
+  "versionCode": 18,
+  "versionName": "1.17",
   "apk": "https://raw.githubusercontent.com/Jamstand/just-be-making-stuff/claude/nifty-knuth-b9brge/google-tv-debloat/GlassHome.apk",
-  "notes": "Five row layouts to choose in Customize: classic, snap, side list, vertical fan and columns."
+  "notes": "Sound profiles, surround sound, frame rate matching and weather by the clock, in Customize and on the phone page."
 }

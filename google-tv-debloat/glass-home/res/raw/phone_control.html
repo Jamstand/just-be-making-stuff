@@ -210,6 +210,41 @@
     </section>
 
     <section class="card">
+      <h2>Sound and picture</h2>
+      <div class="row" style="display:block">
+        <span>Sound profile</span>
+        <div class="segment">
+          <button data-profile="movie" aria-pressed="false">Movie night</button>
+          <button data-profile="late" aria-pressed="false">Late night</button>
+          <button data-profile="music" aria-pressed="false">Music</button>
+        </div>
+      </div>
+      <div class="row" style="display:block">
+        <span>Surround sound<small>Off gives clearer speech on TV speakers. Always only with a Dolby soundbar</small></span>
+        <div class="segment">
+          <button data-surround="0" aria-pressed="false">Auto</button>
+          <button data-surround="1" aria-pressed="false">Off</button>
+          <button data-surround="2" aria-pressed="false">Always</button>
+        </div>
+      </div>
+      <div class="row" style="display:block" id="rateRow">
+        <span>Match frame rate<small>Off stops the black flash when videos start or stop</small></span>
+        <div class="segment">
+          <button data-rate="0" aria-pressed="false">Off</button>
+          <button data-rate="1" aria-pressed="false">Seamless</button>
+          <button data-rate="2" aria-pressed="false">Always</button>
+        </div>
+      </div>
+      <div class="row" style="display:block">
+        <span>Weather by the clock<small id="weatherState"></small></span>
+        <div class="key">
+          <input id="place" type="text" autocomplete="postal-code" placeholder="City or ZIP code" aria-label="City or ZIP code">
+          <button id="placeSave">Save</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
       <h2>TV</h2>
       <div class="row">
         <span>Block ads and trackers<small>Many ads in apps, not ads inside the video</small></span>
@@ -422,6 +457,18 @@
     setSwitch('adblock', s.adblock);
     setSwitch('screensaver', s.screensaver);
     setSwitch('admuter', s.admuter);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-profile]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-profile') === s.profile ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-surround]'), function (b) {
+      b.setAttribute('aria-pressed', Number(b.getAttribute('data-surround')) === s.surround ? 'true' : 'false');
+    });
+    $('rateRow').hidden = s.frameRate < 0;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-rate]'), function (b) {
+      b.setAttribute('aria-pressed', Number(b.getAttribute('data-rate')) === s.frameRate ? 'true' : 'false');
+    });
+    $('weatherState').textContent = s.weatherPlace
+      ? s.weatherPlace + (s.weather ? ', ' + s.weather + ' now' : '') : 'Off';
     Array.prototype.forEach.call(document.querySelectorAll('[data-anim]'), function (b) {
       b.setAttribute('aria-pressed', sameSpeed(b.getAttribute('data-anim'), s.animations) ? 'true' : 'false');
     });
@@ -494,6 +541,14 @@
   });
   $('keyRemove').addEventListener('click', function () { act('youtube_key', '', this); });
   $('upd').addEventListener('click', function () { act('check_update', '', this); });
+  [['data-profile', 'profile'], ['data-surround', 'surround'], ['data-rate', 'frame_rate']].forEach(function (pair) {
+    Array.prototype.forEach.call(document.querySelectorAll('[' + pair[0] + ']'), function (button) {
+      button.addEventListener('click', function () { act(pair[1], button.getAttribute(pair[0]), button); });
+    });
+  });
+  $('placeSave').addEventListener('click', function () {
+    act('weather', $('place').value.trim(), this).then(function (reply) { if (reply && reply.ok) { $('place').value = ''; } });
+  });
 
   // Settings can also change on the TV, so refresh when the page comes back into view.
   document.addEventListener('visibilitychange', function () {

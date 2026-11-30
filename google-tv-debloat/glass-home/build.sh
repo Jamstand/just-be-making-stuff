@@ -9,10 +9,10 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 : "${ANDROID_HOME:?Set ANDROID_HOME to your Android SDK folder}"
 
-VERSION_CODE=17
-VERSION_NAME=1.16
+VERSION_CODE=18
+VERSION_NAME=1.17
 # One line shown to the viewer when the app offers this build as an update.
-RELEASE_NOTES="Five row layouts to choose in Customize: classic, snap, side list, vertical fan and columns."
+RELEASE_NOTES="Sound profiles, surround sound, frame rate matching and weather by the clock, in Customize and on the phone page."
 APK_URL="https://raw.githubusercontent.com/Jamstand/just-be-making-stuff/claude/nifty-knuth-b9brge/google-tv-debloat/GlassHome.apk"
 MIN_SDK=26
 TARGET_SDK=34

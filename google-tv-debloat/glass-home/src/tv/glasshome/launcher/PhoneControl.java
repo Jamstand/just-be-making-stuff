@@ -477,6 +477,12 @@ final class PhoneControl {
             status.put("screensaver", SystemSettings.isScreensaverOn(context));
             status.put("admuter", SystemSettings.isAdMuterOn(context));
             status.put("youtubeKey", !prefs.apiKey().isEmpty());
+            status.put("surround", SystemSettings.surround(context));
+            status.put("profile", prefs.text(SystemSettings.PREF_PROFILE));
+            status.put("frameRate", SystemSettings.frameRateSupported()
+                    ? SystemSettings.frameRate(context) : -1);
+            status.put("weatherPlace", prefs.text(Weather.PREF_PLACE));
+            status.put("weather", prefs.text(Weather.PREF_TEXT));
             JSONArray apps = new JSONArray();
             for (String[] app : STORE_APPS) {
                 JSONObject item = new JSONObject();
@@ -600,6 +606,57 @@ final class PhoneControl {
             case "open_store":
                 message = openStore(value);
                 ok = message.startsWith("Opened");
+                break;
+            case "surround": {
+                int mode = "0".equals(value) ? 0 : "1".equals(value) ? 1 : "2".equals(value) ? 2 : -1;
+                if (mode < 0) {
+                    ok = false;
+                    message = "Unknown surround mode";
+                } else {
+                    ok = SystemSettings.canWrite(context) && SystemSettings.setSurround(context, mode);
+                    if (ok) {
+                        prefs.saveText(SystemSettings.PREF_PROFILE, "");
+                    }
+                    message = ok ? "Surround sound changed" : NEEDS_PC;
+                }
+                break;
+            }
+            case "profile":
+                if (!Arrays.asList(SystemSettings.PROFILES).contains(value)) {
+                    ok = false;
+                    message = "Unknown profile";
+                } else {
+                    ok = SystemSettings.canWrite(context)
+                            && SystemSettings.applyProfile(context, prefs, value);
+                    message = ok ? SystemSettings.profileName(prefs) + " is on" : NEEDS_PC;
+                }
+                break;
+            case "frame_rate": {
+                int mode = "0".equals(value) ? 0 : "1".equals(value) ? 1 : "2".equals(value) ? 2 : -1;
+                if (mode < 0 || !SystemSettings.frameRateSupported()) {
+                    ok = false;
+                    message = mode < 0 ? "Unknown setting" : "This TV's Android version has no such setting";
+                } else {
+                    ok = SystemSettings.canWrite(context) && SystemSettings.setFrameRate(context, mode);
+                    message = ok ? "Frame rate matching changed" : NEEDS_PC;
+                }
+                break;
+            }
+            case "weather":
+                if (value.length() > 80) {
+                    ok = false;
+                    message = "That is too long for a place name";
+                    break;
+                }
+                try {
+                    String found = Weather.setPlace(prefs, value);
+                    Weather.refresh(prefs);
+                    notifyHome("weather");
+                    message = found.isEmpty() ? "Weather is off" : "Weather for " + found;
+                } catch (Exception e) {
+                    ok = false;
+                    message = e.getMessage() != null ? e.getMessage() : "Could not look that up";
+                }
                 break;
             case "check_update":
                 ok = notifyHome("update");

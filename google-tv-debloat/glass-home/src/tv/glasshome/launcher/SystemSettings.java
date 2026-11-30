@@ -168,6 +168,86 @@ final class SystemSettings {
         }
     }
 
+    // --- Sound and picture ---
+
+    /** Global "encoded_surround_output": 0 auto, 1 never (stereo), 2 always. */
+    static final int SURROUND_AUTO = 0;
+    static final int SURROUND_OFF = 1;
+    static final int SURROUND_ALWAYS = 2;
+
+    static int surround(Context context) {
+        try {
+            return Integer.parseInt(global(context, "encoded_surround_output"));
+        } catch (NumberFormatException e) {
+            return SURROUND_AUTO;
+        }
+    }
+
+    static boolean setSurround(Context context, int mode) {
+        return putGlobal(context, "encoded_surround_output", String.valueOf(mode));
+    }
+
+    /** Secure "match_content_frame_rate", Android 12 and newer: 0 never, 1 seamless, 2 always. */
+    static boolean frameRateSupported() {
+        return android.os.Build.VERSION.SDK_INT >= 31;
+    }
+
+    static int frameRate(Context context) {
+        try {
+            return Integer.parseInt(secure(context, "match_content_frame_rate"));
+        } catch (NumberFormatException e) {
+            return 1; // Android's default: seamless only.
+        }
+    }
+
+    static boolean setFrameRate(Context context, int mode) {
+        return frameRateSupported()
+                && putSecure(context, "match_content_frame_rate", String.valueOf(mode));
+    }
+
+    static boolean setScreensaverEnabled(Context context, boolean on) {
+        return putSecure(context, "screensaver_enabled", on ? "1" : "0");
+    }
+
+    /** Sound profiles: one choice that sets several of the above together. */
+    static final String PREF_PROFILE = "sound_profile";
+    static final String[] PROFILES = {"movie", "late", "music"};
+    static final String[] PROFILE_NAMES = {"Movie night", "Late night", "Music"};
+    static final String[] PROFILE_NOTES = {
+        "Surround sound decided by the TV, frame rate matching for smooth film",
+        "Plain stereo, so speech stays clear at low volume",
+        "Plain stereo, and no screensaver while music plays",
+    };
+
+    static boolean applyProfile(Context context, Apps.Prefs prefs, String profile) {
+        boolean ok;
+        switch (profile) {
+            case "movie":
+                ok = setSurround(context, SURROUND_AUTO) && setScreensaverEnabled(context, true);
+                if (ok && frameRateSupported()) {
+                    ok = setFrameRate(context, 1);
+                }
+                break;
+            case "late":
+                ok = setSurround(context, SURROUND_OFF) && setScreensaverEnabled(context, true);
+                break;
+            case "music":
+                ok = setSurround(context, SURROUND_OFF) && setScreensaverEnabled(context, false);
+                break;
+            default:
+                return false;
+        }
+        if (ok) {
+            prefs.saveText(PREF_PROFILE, profile);
+        }
+        return ok;
+    }
+
+    static String profileName(Apps.Prefs prefs) {
+        int i = java.util.Arrays.asList(PROFILES).indexOf(prefs.text(PREF_PROFILE));
+        return i < 0 ? "None" : PROFILE_NAMES[i];
+    }
+
     // --- Animation speed ---
 
     /** "1" is normal, "0.5" fast, "0" off. */
