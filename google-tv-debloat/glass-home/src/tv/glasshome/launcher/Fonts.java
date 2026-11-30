@@ -16,6 +16,7 @@ final class Fonts {
     private static Typeface displayLight;
     private static Typeface textRegular;
     private static Typeface textMedium;
+    private static Typeface clock;
 
     static synchronized Typeface displayLight(Context context) {
         if (displayLight == null) {
@@ -36,6 +37,14 @@ final class Fonts {
             textMedium = load(context, R.font.redhat_text_medium, "sans-serif-medium");
         }
         return textMedium;
+    }
+
+    /** Big Shoulders Display, a variable font: the clock sets its weight per frame. */
+    static synchronized Typeface clock(Context context) {
+        if (clock == null) {
+            clock = load(context, R.font.bigshoulders_clock, "sans-serif-condensed-light");
+        }
+        return clock;
     }
 
     private static Typeface load(Context context, int id, String fallback) {

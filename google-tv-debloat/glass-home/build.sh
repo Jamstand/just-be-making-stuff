@@ -9,10 +9,10 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 : "${ANDROID_HOME:?Set ANDROID_HOME to your Android SDK folder}"
 
-VERSION_CODE=13
-VERSION_NAME=1.12
+VERSION_CODE=14
+VERSION_NAME=1.13
 # One line shown to the viewer when the app offers this build as an update.
-RELEASE_NOTES="New lit-glass look: tiles lift, tilt and catch the light, frosted panels, lighting-mood themes and a new font."
+RELEASE_NOTES="A tall clock lit by the room light, digits that roll each minute, and row titles that rise in."
 APK_URL="https://raw.githubusercontent.com/Jamstand/just-be-making-stuff/claude/nifty-knuth-b9brge/google-tv-debloat/GlassHome.apk"
 MIN_SDK=26
 TARGET_SDK=34

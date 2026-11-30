@@ -1,6 +1,10 @@
 Red Hat Display and Red Hat Text, bundled in res/font/.
 Copyright 2024 The Red Hat Project Authors (https://github.com/RedHatOfficial/RedHatFont)
-Downloaded from Google Fonts. Licensed under the SIL Open Font License, Version 1.1:
+
+Big Shoulders Display (digits and colon only, variable weight), bundled as res/font/bigshoulders_clock.ttf.
+Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders)
+
+All three were downloaded from Google Fonts and are licensed under the SIL Open Font License, Version 1.1:
 
 Copyright (c) <dates>, <Copyright Holder> (<URL|email>),
 with Reserved Font Name <Reserved Font Name>.

@@ -62,8 +62,15 @@ is a design mockup of it, not a photo of the real app.
 - **Background:** a dark room lit by a window and a lamp. Lighting moods
   (Lamplight, Moonlight, Fireplace, Streetlight, Candle) come first in the theme
   picker, then the earlier colour and monotone themes.
-- **Font:** Red Hat Display and Red Hat Text, bundled (licence in
-  `glass-home/FONT-LICENSE.txt`).
+- **Clock:** tall, thin, condensed numerals (Big Shoulders Display) in the colour
+  of the theme's lamp, with the date small above. When the minute changes, only
+  the digits that changed roll up, one after another. When Home brings the screen
+  back, the digits rise in while their stroke thickens from a hairline. The colon
+  fades softly once a second. On the screensaver the clock fills about half the
+  screen's height.
+- **Row titles:** the row you move onto spells its name in, letter by letter.
+- **Fonts:** Red Hat Display and Red Hat Text for the interface, Big Shoulders
+  Display for the clock, all bundled (licence in `glass-home/FONT-LICENSE.txt`).
 - **Top bar:** clock and date, plus buttons for All Apps, TV Settings, Wi-Fi and
   Customize. An **Update** button appears when a newer build is available.
 - **Customize:** Glass Home's own settings screen.

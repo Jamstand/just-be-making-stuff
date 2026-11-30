@@ -28,14 +28,16 @@ public class ClockDream extends DreamService {
     private final Random random = new Random();
     private GradientView background;
     private LinearLayout clock;
+    private RollingClock time;
 
     private final Runnable moveClock = new Runnable() {
         @Override
         public void run() {
             if (clock != null && background != null && background.getWidth() > 0) {
                 // Wander within the middle half of the screen.
-                float rangeX = background.getWidth() * 0.25f;
-                float rangeY = background.getHeight() * 0.25f;
+                // The clock is large, so it only wanders a little.
+                float rangeX = background.getWidth() * 0.10f;
+                float rangeY = background.getHeight() * 0.06f;
                 clock.animate()
                         .translationX((random.nextFloat() * 2f - 1f) * rangeX)
                         .translationY((random.nextFloat() * 2f - 1f) * rangeY)
@@ -65,29 +67,27 @@ public class ClockDream extends DreamService {
         clock.setOrientation(LinearLayout.VERTICAL);
         clock.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        TextClock time = new TextClock(this);
-        time.setFormat12Hour("h:mm");
-        time.setFormat24Hour("H:mm");
-        time.setTextColor(Color.WHITE);
-        time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 96);
-        time.setTypeface(Fonts.displayLight(this));
-        // A deep, soft shadow lifts the clock off the room light behind it.
-        time.setShadowLayer(28 * getResources().getDisplayMetrics().density,
-                0, 10 * getResources().getDisplayMetrics().density, 0x99000000);
-        time.setIncludeFontPadding(false);
-        time.setAlpha(0.9f);
-        clock.addView(time);
+        int lamp = GradientView.clockColor(prefs.palette());
+        float density = getResources().getDisplayMetrics().density;
 
+        // The date sits small above the time, both lit by the theme's lamp.
         TextClock date = new TextClock(this);
         date.setFormat12Hour("EEEE, MMMM d");
         date.setFormat24Hour("EEEE, MMMM d");
-        date.setTextColor(Color.WHITE);
-        date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        date.setTypeface(Fonts.textRegular(this));
-        date.setShadowLayer(12 * getResources().getDisplayMetrics().density,
-                0, 4 * getResources().getDisplayMetrics().density, 0x80000000);
-        date.setAlpha(0.65f);
+        date.setTextColor((lamp & 0x00FFFFFF) | 0xC0000000);
+        date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        date.setTypeface(Fonts.textMedium(this));
+        date.setShadowLayer(12 * density, 0, 4 * density, 0x80000000);
         clock.addView(date);
+
+        // The time fills about half the screen's height.
+        time = new RollingClock(this);
+        time.setSizePx(getResources().getDisplayMetrics().heightPixels * 0.5f);
+        time.setRestWeight(180);
+        time.setClockColor(lamp);
+        time.setClockShadow(32 * density, 12 * density, 0x99000000);
+        time.setColonTick(true);
+        clock.addView(time);
 
         FrameLayout.LayoutParams clockParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -104,11 +104,18 @@ public class ClockDream extends DreamService {
             background.setRunning(true);
         }
         handler.postDelayed(moveClock, 2000L);
+        if (time != null) {
+            time.start();
+            time.playEntrance();
+        }
     }
 
     @Override
     public void onDreamingStopped() {
         handler.removeCallbacks(moveClock);
+        if (time != null) {
+            time.stop();
+        }
         if (background != null) {
             background.setRunning(false);
         }

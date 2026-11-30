@@ -142,6 +142,39 @@ public class GradientView extends View {
         grainPaint.setShader(new BitmapShader(grain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
     }
 
+    /**
+     * The clock's colour: the brightest light in the theme (the lamp in the
+     * lighting moods) lifted toward white, so the time looks lit by the room.
+     */
+    static int clockColor(int index) {
+        if (index < 0 || index >= PALETTES.length) {
+            index = 0;
+        }
+        int best = 0;
+        double bestLight = -1;
+        for (int glow : PALETTES[index].blobs) {
+            int r = (glow >> 16) & 0xFF;
+            int g = (glow >> 8) & 0xFF;
+            int b = glow & 0xFF;
+            double light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            if (light > bestLight) {
+                bestLight = light;
+                best = glow;
+            }
+        }
+        if (bestLight < 0) {
+            return 0xFFEDE9E1; // A theme with no lights: plain warm white.
+        }
+        float lift = 0.58f;
+        int r = (best >> 16) & 0xFF;
+        int g = (best >> 8) & 0xFF;
+        int b = best & 0xFF;
+        r = Math.round(r + (255 - r) * lift);
+        g = Math.round(g + (255 - g) * lift);
+        b = Math.round(b + (255 - b) * lift);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
     public void setPalette(int index) {
         if (index < 0 || index >= PALETTES.length) {
             index = 0;

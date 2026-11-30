@@ -71,7 +71,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
     // Sizes in dp. A TV screen is 960 x 540 dp.
     private static final int SIDE_MARGIN = 48;
-    private static final int ROWS_TOP_SPACE = 104;
+    private static final int ROWS_TOP_SPACE = 56;
+    private static final int CLOCK_SP = 112;
+    private static final int CLOCK_WEIGHT = 250;
     private static final int ANIM_MS = 110;
     private static final int FAV_W = 176;
     private static final int FAV_H = 99;
@@ -136,6 +138,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     private ScrollView allAppsScroll;
     private GridLayout allAppsGrid;
     private LinearLayout column;
+    private RollingClock clock;
+    private TextView dateView;
+    private RowSection activeRow;
     private FrameLayout settingsOverlay;
     private FrameLayout themeOverlay;
     private TextView updateButton;
@@ -181,7 +186,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         FrameLayout root = new FrameLayout(this);
         background = new GradientView(this);
-        background.setPalette(prefs.palette());
+        showPalette(prefs.palette());
         background.setMotion(prefs.motion());
         root.addView(background, matchParent());
         root.addView(buildHome(), matchParent());
@@ -209,6 +214,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     protected void onStart() {
         super.onStart();
         background.setRunning(!backgroundFrozen);
+        // Tick while visible, and rise in whenever Home brings the screen back.
+        clock.start();
+        clock.playEntrance();
 
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_PACKAGE_ADDED);
@@ -235,6 +243,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     @Override
     protected void onStop() {
         background.setRunning(false);
+        clock.stop();
         try {
             unregisterReceiver(packageReceiver);
         } catch (IllegalArgumentException ignored) {
@@ -263,6 +272,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
             closeSettings();
             closeAllApps();
             goToTop();
+            clock.playEntrance();
         }
     }
 
@@ -334,25 +344,25 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         LinearLayout clockBlock = new LinearLayout(this);
         clockBlock.setOrientation(LinearLayout.VERTICAL);
 
-        TextClock time = new TextClock(this);
-        time.setFormat12Hour("h:mm");
-        time.setFormat24Hour("H:mm");
-        time.setTextColor(Color.WHITE);
-        time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 72);
-        time.setTypeface(Fonts.displayLight(this));
-        time.setIncludeFontPadding(false);
-        time.setShadowLayer(dp(24), 0, dp(6), 0x73000000);
-        clockBlock.addView(time);
-
+        // The date sits small above the time; both take the colour of the room's lamp.
         TextClock date = new TextClock(this);
         date.setFormat12Hour("EEEE, MMMM d");
         date.setFormat24Hour("EEEE, MMMM d");
-        date.setTextColor(TEXT_DIM);
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        date.setTypeface(Fonts.textRegular(this));
+        date.setTypeface(Fonts.textMedium(this));
         date.setShadowLayer(dp(8), 0, dp(1), 0x66000000);
-        date.setPadding(dp(4), dp(4), 0, 0);
+        date.setPadding(dp(4), 0, 0, dp(4));
+        dateView = date;
         clockBlock.addView(date);
+
+        clock = new RollingClock(this);
+        clock.setSizePx(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, CLOCK_SP,
+                getResources().getDisplayMetrics()));
+        clock.setRestWeight(CLOCK_WEIGHT);
+        clock.setClockShadow(dp(24), dp(6), 0x73000000);
+        clock.setColonTick(true);
+        clockBlock.addView(clock);
+        applyClockColor(prefs.palette());
 
         topBar.addView(clockBlock, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -427,7 +437,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         section.root.setClipToPadding(false);
         section.root.setPadding(0, 0, 0, dp(12));
 
-        section.title = new TextView(this);
+        section.title = new RiseText(this);
         section.title.setText(titleText);
         section.title.setTextColor(TEXT_DIM);
         section.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -509,7 +519,28 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
      * Layered depth: the row being used sits at full size and brightness, the
      * others are set back a little, smaller and dimmer, like panes further away.
      */
+    /** Shows a theme: the room light behind everything and the lamp colour of the clock. */
+    private void showPalette(int index) {
+        background.setPalette(index);
+        applyClockColor(index);
+    }
+
+    private void applyClockColor(int index) {
+        int lamp = GradientView.clockColor(index);
+        if (clock != null) {
+            clock.setClockColor(lamp);
+        }
+        if (dateView != null) {
+            dateView.setTextColor((lamp & 0x00FFFFFF) | 0xC0000000);
+        }
+    }
+
     private void applyRowDepth(RowSection active) {
+        // The row you just moved to spells its name in, letter by letter.
+        if (active != activeRow && active != null && active.title instanceof RiseText) {
+            ((RiseText) active.title).rise();
+        }
+        activeRow = active;
         for (RowSection section : sections) {
             boolean front = section == active;
             section.root.setPivotX(dp(SIDE_MARGIN));
@@ -1869,7 +1900,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
                 return;
             }
             if (what.equals("theme")) {
-                background.setPalette(prefs.palette());
+                showPalette(prefs.palette());
                 background.setMotion(prefs.motion());
             } else if (what.equals("youtube")) {
                 videosShown = false;
@@ -2001,7 +2032,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
             ring.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
             label.animate().alpha(focused ? 1f : 0.6f).setDuration(ANIM_MS).start();
             if (focused) {
-                background.setPalette(index); // Live preview behind the grid.
+                showPalette(index); // Live preview behind the grid.
             }
         });
         tile.setOnClickListener(v -> {
@@ -2018,7 +2049,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         }
         themeOverlay.setVisibility(View.GONE);
         themeOverlay.removeAllViews();
-        background.setPalette(prefs.palette());
+        showPalette(prefs.palette());
         if (backToSettings) {
             openSettings(0);
         } else {

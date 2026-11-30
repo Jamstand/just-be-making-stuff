@@ -1,6 +1,6 @@
 {
-  "versionCode": 13,
-  "versionName": "1.12",
+  "versionCode": 14,
+  "versionName": "1.13",
   "apk": "https://raw.githubusercontent.com/Jamstand/just-be-making-stuff/claude/nifty-knuth-b9brge/google-tv-debloat/GlassHome.apk",
-  "notes": "New lit-glass look: tiles lift, tilt and catch the light, frosted panels, lighting-mood themes and a new font."
+  "notes": "A tall clock lit by the room light, digits that roll each minute, and row titles that rise in."
 }
