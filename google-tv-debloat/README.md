@@ -170,6 +170,10 @@ YouTube.
 
 ## If something goes wrong
 
+- **"Folder in use" when moving or deleting this folder:** the ADB helper
+  (`adb.exe`) is still running. Quit the tool with `q` next time, which stops it.
+  To stop it now, run `taskkill /IM adb.exe /F` in PowerShell.
+
 - Run the tool again and choose **3. Undo**.
 - If the PC cannot connect any more, a factory reset from
   **Settings > System > About > Factory reset** restores everything. On a

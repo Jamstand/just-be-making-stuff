@@ -184,6 +184,15 @@ function Install-PlatformTools {
     return $null
 }
 
+# ADB leaves a helper (adb.exe) running in the background after it connects.
+# It runs from this folder, so while it lives Windows will not let you move or
+# delete the folder. Stop it whenever the tool ends.
+function Stop-AdbServer {
+    if ($script:Adb) {
+        try { & $script:Adb kill-server 2>&1 | Out-Null } catch { }
+    }
+}
+
 # Run adb with no device selected (connect, disconnect, devices).
 function Invoke-AdbRaw {
     $output = & $script:Adb @args 2>&1 | ForEach-Object { "$_" }
@@ -1136,10 +1145,12 @@ if (-not $script:Adb) {
 Write-Ok "Using ADB at $script:Adb"
 
 if (-not (Connect-Tv)) {
+    Stop-AdbServer
     Write-Step 'Not connected. Exiting.'
     exit 1
 }
 
+try {
 while ($true) {
     Write-Title 'What do you want to do?'
     Write-Step '1. Debloat: turn off preinstalled apps and extras (safe, start here)'
@@ -1174,9 +1185,13 @@ while ($true) {
         '13' { Invoke-AdMuter }
         'q' {
             [void](Invoke-AdbRaw disconnect $script:Serial)
+            Stop-AdbServer
             Write-Step 'Disconnected. Bye.'
             exit 0
         }
         default { Write-Step 'Type a number from 1 to 13, or q.' }
     }
+}
+} finally {
+    Stop-AdbServer
 }
