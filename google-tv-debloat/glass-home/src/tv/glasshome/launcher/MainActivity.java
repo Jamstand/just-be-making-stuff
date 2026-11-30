@@ -74,6 +74,11 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     private static final int ROWS_TOP_SPACE = 56;
     private static final int CLOCK_SP = 112;
     private static final int CLOCK_WEIGHT = 250;
+    /** How far the room light is pushed toward black, so the edge glow leads. */
+    private static final float ROOM_DIM = 0.55f;
+    private static final int TITLE_REST = 0x8CF2EFE9;
+    /** Fanned carousel on Favorites: how far neighbours turn, shrink and fade. */
+    private static final float FAN_TURN_DEG = 28f;
     private static final int ANIM_MS = 110;
     private static final int FAV_W = 176;
     private static final int FAV_H = 99;
@@ -127,6 +132,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
     private Apps.Prefs prefs;
     private GradientView background;
+    private EdgeGlow edgeGlow;
+    /** The current theme's vivid accent. */
+    private int accent = 0xFFFFA24C;
     private LinearLayout home;
     private SnapScrollView rowsScroll;
     private RowSection favorites;
@@ -188,7 +196,10 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         background = new GradientView(this);
         showPalette(prefs.palette());
         background.setMotion(prefs.motion());
+        background.setDim(ROOM_DIM);
         root.addView(background, matchParent());
+        edgeGlow = new EdgeGlow(this);
+        root.addView(edgeGlow, matchParent());
         root.addView(buildHome(), matchParent());
         root.addView(buildAllAppsOverlay(), matchParent());
         settingsOverlay = new FrameLayout(this);
@@ -214,6 +225,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     protected void onStart() {
         super.onStart();
         background.setRunning(!backgroundFrozen);
+        edgeGlow.setRunning(!backgroundFrozen);
         // Tick while visible, and rise in whenever Home brings the screen back.
         clock.start();
         clock.playEntrance();
@@ -243,6 +255,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     @Override
     protected void onStop() {
         background.setRunning(false);
+        edgeGlow.setRunning(false);
         clock.stop();
         try {
             unregisterReceiver(packageReceiver);
@@ -280,6 +293,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             Depth.noteKey(event.getKeyCode());
+            if (edgeGlow != null) {
+                edgeGlow.bump();
+            }
         }
         return super.dispatchKeyEvent(event);
     }
@@ -439,9 +455,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         section.title = new RiseText(this);
         section.title.setText(titleText);
-        section.title.setTextColor(TEXT_DIM);
-        section.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        section.title.setTypeface(Fonts.textMedium(this));
+        section.title.setTextColor(TITLE_REST);
+        section.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        section.title.setTypeface(Fonts.displayHeavy(this));
         section.title.setShadowLayer(dp(6), 0, dp(1), 0x66000000);
         section.title.setPadding(dp(SIDE_MARGIN + 8), 0, 0, dp(2));
         section.root.addView(section.title);
@@ -519,6 +535,67 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
      * Layered depth: the row being used sits at full size and brightness, the
      * others are set back a little, smaller and dimmer, like panes further away.
      */
+    private void showRing(View ring, boolean focused) {
+        if (focused && ring.getBackground() instanceof GradientDrawable) {
+            ((GradientDrawable) ring.getBackground()).setStroke(dp(2), accent);
+        }
+        ring.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    /**
+     * Fans the Favorites row out in 3D around one tile: it sits large and flat
+     * in the middle, and the tiles beside it turn their faces toward it,
+     * shrink and dim the further away they are.
+     */
+    private void applyCarousel(View centerTile) {
+        LinearLayout row = favorites.row;
+        int center = row.indexOfChild(centerTile);
+        if (center < 0) {
+            return;
+        }
+        float density = density();
+        float width = dp(FAV_W);
+        float pitch = width + dp(16); // Tile width plus the two 8dp margins.
+        double foreshorten = Math.cos(Math.toRadians(FAN_TURN_DEG));
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View tile = row.getChildAt(i);
+            int distance = i - center;
+            int far = Math.abs(distance);
+            // Left of centre turns right, right of centre turns left: faces toward the middle.
+            float turn = distance == 0 ? 0f : (distance < 0 ? FAN_TURN_DEG : -FAN_TURN_DEG);
+            float scale = fanScale(far);
+            float alpha = distance == 0 ? 1f : Math.max(0.4f, 0.82f - 0.14f * (far - 1));
+
+            // Pull the turned, smaller tiles in toward the centre so the fan stays
+            // tight instead of leaving wide gaps where they shrank.
+            float shift = 0f;
+            if (far > 0) {
+                float edge = width * FOCUS_SCALE / 2f + dp(12);
+                float previous = 0f;
+                for (int k = 1; k <= far; k++) {
+                    float seen = (float) (width * fanScale(k) * foreshorten);
+                    edge += (k == 1 ? 0f : previous / 2f + dp(4)) + seen / 2f;
+                    previous = seen;
+                }
+                shift = Math.signum(distance) * (edge - far * pitch);
+            }
+
+            tile.setCameraDistance(9000 * density);
+            tile.setPivotX(tile.getWidth() / 2f);
+            tile.setPivotY(dp(FAV_H) / 2f);
+            tile.animate().rotationY(turn).scaleX(scale).scaleY(scale).alpha(alpha)
+                    .translationX(shift).setDuration(280).start();
+        }
+        // Keep the centre tile in the middle of the screen.
+        int target = centerTile.getLeft() + centerTile.getWidth() / 2
+                - favorites.scroll.getWidth() / 2;
+        favorites.scroll.smoothScrollTo(Math.max(0, target), 0);
+    }
+
+    private static float fanScale(int far) {
+        return far == 0 ? 1f : Math.max(0.76f, 0.9f - 0.05f * (far - 1));
+    }
+
     /** Shows a theme: the room light behind everything and the lamp colour of the clock. */
     private void showPalette(int index) {
         background.setPalette(index);
@@ -526,6 +603,13 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     }
 
     private void applyClockColor(int index) {
+        accent = GradientView.accentColor(index);
+        if (edgeGlow != null) {
+            edgeGlow.setGlowColor(accent);
+        }
+        if (activeRow != null) {
+            activeRow.title.setTextColor(accent);
+        }
         int lamp = GradientView.clockColor(index);
         if (clock != null) {
             clock.setClockColor(lamp);
@@ -539,6 +623,10 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         // The row you just moved to spells its name in, letter by letter.
         if (active != activeRow && active != null && active.title instanceof RiseText) {
             ((RiseText) active.title).rise();
+        }
+        // The active row's title takes the accent; the others rest in quiet paper.
+        for (RowSection section : sections) {
+            section.title.setTextColor(section == active ? accent : TITLE_REST);
         }
         activeRow = active;
         for (RowSection section : sections) {
@@ -571,6 +659,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     private void setFrosted(boolean on, boolean blurBackground) {
         backgroundFrozen = on && blurBackground;
         background.setRunning(!backgroundFrozen);
+        edgeGlow.setRunning(!backgroundFrozen);
         if (!canBlur()) {
             return;
         }
@@ -664,8 +753,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         TextView title = new TextView(this);
         title.setText("All Apps");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        title.setTypeface(Fonts.displayLight(this));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        title.setTypeface(Fonts.displayHeavy(this));
         title.setPadding(dp(16), 0, 0, dp(4));
         panel.addView(title);
 
@@ -791,10 +880,13 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         tile.setOnFocusChangeListener((v, focused) -> {
             float scale = focused ? FOCUS_SCALE : 1f;
             Depth.focus(card, focused, scale);
-            ring.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
+            showRing(ring, focused);
             label.animate().alpha(focused ? 1f : restingAlpha).setDuration(ANIM_MS).start();
             if (focused && section != null) {
                 snapTo(section);
+                if (section == favorites) {
+                    applyCarousel(tile);
+                }
             }
         });
         tile.setOnClickListener(v -> launch(entry));
@@ -864,7 +956,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         tile.setOnFocusChangeListener((v, focused) -> {
             float scale = focused ? VIDEO_FOCUS_SCALE : 1f;
             Depth.focus(card, focused, scale);
-            ring.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
+            showRing(ring, focused);
             title.animate().alpha(focused ? 1f : 0.75f).setDuration(ANIM_MS).start();
             if (focused) {
                 snapTo(section);
@@ -998,6 +1090,10 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         boolean empty = favorites.row.getChildCount() == 0;
         setSectionMessage(favorites, empty
                 ? "No favorites yet. Open All Apps, then hold OK on an app to add it." : null);
+        if (!empty) {
+            final View center = toFocus != null ? toFocus : favorites.row.getChildAt(0);
+            favorites.row.post(() -> applyCarousel(center));
+        }
 
         if (isOverlayOpen()) {
             return;
@@ -1390,7 +1486,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         tile.setOnFocusChangeListener((v, focused) -> {
             float scale = focused ? VIDEO_FOCUS_SCALE : 1f;
             Depth.focus(card, focused, scale);
-            ring.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
+            showRing(ring, focused);
             title.animate().alpha(focused ? 1f : 0.75f).setDuration(ANIM_MS).start();
             if (focused) {
                 snapTo(section);
@@ -1636,8 +1732,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         TextView title = new TextView(this);
         title.setText("Customize");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        title.setTypeface(Fonts.displayLight(this));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        title.setTypeface(Fonts.displayHeavy(this));
         title.setPadding(dp(8), 0, 0, dp(8));
         panel.addView(title);
 
@@ -1764,7 +1860,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         heading.setText(text);
         heading.setTextColor(TEXT_DIM);
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        heading.setTypeface(Fonts.textMedium(this));
+        heading.setTypeface(Fonts.displayHeavy(this));
         heading.setPadding(dp(12), dp(16), 0, dp(4));
         list.addView(heading);
     }
@@ -1935,8 +2031,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         TextView title = new TextView(this);
         title.setText("Theme");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        title.setTypeface(Fonts.displayLight(this));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        title.setTypeface(Fonts.displayHeavy(this));
         title.setPadding(dp(16), 0, 0, dp(4));
         panel.addView(title);
 
@@ -2029,7 +2125,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         tile.setOnFocusChangeListener((v, focused) -> {
             float scale = focused ? FOCUS_SCALE : 1f;
             Depth.focus(card, focused, scale);
-            ring.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
+            showRing(ring, focused);
             label.animate().alpha(focused ? 1f : 0.6f).setDuration(ANIM_MS).start();
             if (focused) {
                 showPalette(index); // Live preview behind the grid.

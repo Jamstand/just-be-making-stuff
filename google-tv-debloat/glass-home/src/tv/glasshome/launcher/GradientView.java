@@ -175,6 +175,42 @@ public class GradientView extends View {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
+    private float dim = 0f;
+
+    /** 0 leaves the room light as it is; 1 turns it fully black. */
+    public void setDim(float amount) {
+        dim = Math.max(0f, Math.min(1f, amount));
+        invalidate();
+    }
+
+    /**
+     * The theme's vivid accent: its brightest light, pushed to full colour.
+     * Used for the screen-edge glow, the focus ring and the active row title.
+     */
+    static int accentColor(int index) {
+        if (index < 0 || index >= PALETTES.length) {
+            index = 0;
+        }
+        int best = 0;
+        double bestLight = -1;
+        for (int glow : PALETTES[index].blobs) {
+            double light = 0.2126 * ((glow >> 16) & 0xFF) + 0.7152 * ((glow >> 8) & 0xFF)
+                    + 0.0722 * (glow & 0xFF);
+            if (light > bestLight) {
+                bestLight = light;
+                best = glow;
+            }
+        }
+        if (bestLight < 0) {
+            return 0xFFF2EFE9; // A theme with no lights: warm white.
+        }
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(best, hsv);
+        hsv[1] = hsv[1] < 0.12f ? hsv[1] : Math.max(hsv[1], 0.72f);
+        hsv[2] = 0.98f;
+        return android.graphics.Color.HSVToColor(hsv);
+    }
+
     public void setPalette(int index) {
         if (index < 0 || index >= PALETTES.length) {
             index = 0;
@@ -254,6 +290,10 @@ public class GradientView extends View {
         bufferCanvas.drawRect(0f, 0f, BUF_W, BUF_H, shadePaint);
 
         canvas.drawBitmap(buffer, null, dst, outPaint);
+        if (dim > 0f) {
+            // Push the room toward black so the screen edge becomes the main light.
+            canvas.drawColor(Math.round(dim * 255) << 24);
+        }
         canvas.drawRect(dst, grainPaint);
     }
 }

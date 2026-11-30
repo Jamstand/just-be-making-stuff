@@ -17,6 +17,15 @@ final class Fonts {
     private static Typeface textRegular;
     private static Typeface textMedium;
     private static Typeface clock;
+    private static Typeface displayHeavy;
+
+    /** Red Hat Display ExtraBold: row titles and panel titles. */
+    static synchronized Typeface displayHeavy(Context context) {
+        if (displayHeavy == null) {
+            displayHeavy = load(context, R.font.redhat_display_extrabold, "sans-serif-black");
+        }
+        return displayHeavy;
+    }
 
     static synchronized Typeface displayLight(Context context) {
         if (displayLight == null) {

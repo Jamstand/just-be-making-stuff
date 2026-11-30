@@ -29,6 +29,7 @@ public class ClockDream extends DreamService {
     private GradientView background;
     private LinearLayout clock;
     private RollingClock time;
+    private EdgeGlow glow;
 
     private final Runnable moveClock = new Runnable() {
         @Override
@@ -60,7 +61,13 @@ public class ClockDream extends DreamService {
         background = new GradientView(this);
         background.setPalette(prefs.palette());
         background.setMotion(true); // Always moving here, whatever the home screen setting.
+        background.setDim(0.45f);
         root.addView(background, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        glow = new EdgeGlow(this);
+        glow.setGlowColor(GradientView.accentColor(prefs.palette()));
+        root.addView(glow, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         clock = new LinearLayout(this);
@@ -108,6 +115,9 @@ public class ClockDream extends DreamService {
             time.start();
             time.playEntrance();
         }
+        if (glow != null) {
+            glow.setRunning(true);
+        }
     }
 
     @Override
@@ -115,6 +125,9 @@ public class ClockDream extends DreamService {
         handler.removeCallbacks(moveClock);
         if (time != null) {
             time.stop();
+        }
+        if (glow != null) {
+            glow.setRunning(false);
         }
         if (background != null) {
             background.setRunning(false);

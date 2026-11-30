@@ -68,7 +68,15 @@ is a design mockup of it, not a photo of the real app.
   back, the digits rise in while their stroke thickens from a hairline. The colon
   fades softly once a second. On the screensaver the clock fills about half the
   screen's height.
-- **Row titles:** the row you move onto spells its name in, letter by letter.
+- **Row titles:** heavy Red Hat Display ExtraBold. The row you move onto spells
+  its name in, letter by letter, in the theme's accent.
+- **Screen edge:** a soft band of light around the whole screen in the theme's
+  vivid accent. It breathes slowly and brightens for a moment at every remote
+  press. The room light behind it is pushed toward black, so the edge leads.
+- **Favorites:** a fanned 3D row. The focused app sits large and flat in the
+  middle; the apps beside it turn to face it, shrink and dim with distance.
+- **Accent:** each theme's brightest light pushed to full colour (amber for
+  Lamplight, ice blue for Moonlight) on the edge glow, focus ring and active title.
 - **Fonts:** Red Hat Display and Red Hat Text for the interface, Big Shoulders
   Display for the clock, all bundled (licence in `glass-home/FONT-LICENSE.txt`).
 - **Top bar:** clock and date, plus buttons for All Apps, TV Settings, Wi-Fi and
