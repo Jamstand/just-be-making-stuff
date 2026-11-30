@@ -1,6 +1,6 @@
 {
-  "versionCode": 16,
-  "versionName": "1.15",
+  "versionCode": 17,
+  "versionName": "1.16",
   "apk": "https://raw.githubusercontent.com/Jamstand/just-be-making-stuff/claude/nifty-knuth-b9brge/google-tv-debloat/GlassHome.apk",
-  "notes": "Calmer: the edge glow holds still, titles are lighter, and nothing moves on its own unless you turn motion on."
+  "notes": "Five row layouts to choose in Customize: classic, snap, side list, vertical fan and columns."
 }

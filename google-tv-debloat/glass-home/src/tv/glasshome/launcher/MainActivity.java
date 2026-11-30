@@ -56,6 +56,24 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     public static final String EXTRA_API_KEY = "youtube_api_key";
 
     private static final String PREF_ROW_ORDER = "row_order";
+    private static final String PREF_ROW_LAYOUT = "row_layout";
+    private static final String LAYOUT_CLASSIC = "classic";
+    private static final String LAYOUT_SNAP = "snap";
+    private static final String LAYOUT_LIST = "list";
+    private static final String LAYOUT_FAN = "fan";
+    private static final String LAYOUT_COLUMNS = "columns";
+    private static final String[] LAYOUTS = {
+        LAYOUT_CLASSIC, LAYOUT_SNAP, LAYOUT_LIST, LAYOUT_FAN, LAYOUT_COLUMNS};
+    private static final String[] LAYOUT_NAMES = {
+        "Classic rows", "Rows that snap to the middle", "Side list", "Vertical fan", "Columns"};
+    /** How a row lays out its tiles: across, as a list inside the page, or in its own column. */
+    private static final int ROW_FLAT = 0;
+    private static final int ROW_LIST = 1;
+    private static final int ROW_SCROLL = 2;
+    private static final int LIST_W = 128;
+    private static final int LIST_H = 72;
+    private static final int LIST_TEXT_W = 260;
+    private static final int LIST_PANEL_W = 480;
     /** Set once the lit-glass look has been switched on, so it only happens one time. */
     private static final String PREF_LIT_GLASS = "look_lit_glass";
     private static final int BLUR_DP = 24;
@@ -106,7 +124,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         LinearLayout root;
         TextView title;
         TextView message;
-        HorizontalScrollView scroll;
+        /** A HorizontalScrollView, a ScrollView, or a plain frame, depending on the layout. */
+        FrameLayout scroll;
+        int kind = ROW_FLAT;
         LinearLayout row;
         /** What pressing OK on the message card does, if anything. */
         Runnable messageAction;
@@ -137,6 +157,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     private int accent = 0xFFFFA24C;
     private LinearLayout home;
     private SnapScrollView rowsScroll;
+    /** Only used by the Columns layout, where the rows sit side by side. */
+    private HorizontalScrollView columnsScroll;
+    private String layout = LAYOUT_CLASSIC;
     private RowSection favorites;
     private RowSection recents;
     private RowSection trending;
@@ -317,6 +340,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
     private void goToTop() {
         rowsScroll.smoothScrollTo(0, 0);
+        if (columnsScroll != null) {
+            columnsScroll.smoothScrollTo(0, 0);
+        }
         favorites.scroll.scrollTo(0, 0);
         if (favorites.row.getChildCount() > 0) {
             favorites.row.getChildAt(0).requestFocus();
@@ -400,19 +426,40 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         home.addView(topBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // The rows. Favorites starts low on the screen with Recent peeking in
-        // below it; moving down slides each row up under the clock.
+        // The rows. Five layouts, chosen in Customize, Row layout.
+        layout = rowLayout();
+        boolean columns = layout.equals(LAYOUT_COLUMNS);
+        boolean list = layout.equals(LAYOUT_LIST);
+        boolean fan = layout.equals(LAYOUT_FAN);
+        int otherKind = columns ? ROW_SCROLL : (list ? ROW_LIST : ROW_FLAT);
+
         column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
+        column.setOrientation(columns ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         column.setClipChildren(false);
         column.setClipToPadding(false);
-        column.setPadding(0, dp(ROWS_TOP_SPACE), 0, dp(260));
+        if (columns) {
+            column.setPadding(dp(SIDE_MARGIN - 16), dp(24), dp(SIDE_MARGIN), 0);
+        } else {
+            // Snap and the side list centre what you are on, so they need room below.
+            boolean centres = layout.equals(LAYOUT_SNAP) || list;
+            column.setPadding(0, dp(ROWS_TOP_SPACE), 0, dp(centres ? 400 : 260));
+        }
 
-        favorites = addSection(column, "Favorites");
-        recents = addSection(column, "Recent");
-        trending = addSection(column, "Trending on YouTube");
-        secondVideos = addSection(column, "For You");
-        continueWatching = addSection(column, "Continue watching");
+        // Vertical fan: Favorites gets its own column on the left, the other rows beside it.
+        LinearLayout fanColumn = null;
+        if (fan) {
+            fanColumn = new LinearLayout(this);
+            fanColumn.setOrientation(LinearLayout.VERTICAL);
+            fanColumn.setClipChildren(false);
+            fanColumn.setClipToPadding(false);
+            fanColumn.setPadding(dp(SIDE_MARGIN - 24), dp(24), 0, 0);
+        }
+
+        favorites = addSection(fan ? fanColumn : column, "Favorites", fan ? ROW_SCROLL : otherKind);
+        recents = addSection(column, "Recent", otherKind);
+        trending = addSection(column, "Trending on YouTube", otherKind);
+        secondVideos = addSection(column, "For You", otherKind);
+        continueWatching = addSection(column, "Continue watching", otherKind);
         name(favorites, "favorites", "Favorites");
         name(recents, "recents", "Recent apps");
         name(trending, "trending", "YouTube: recommended or trending");
@@ -424,26 +471,58 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         setHasContent(secondVideos, false);
         applyRowOrder();
 
-        TextView tip = new TextView(this);
-        tip.setText("Hold OK on an app for options");
-        tip.setTextColor(0x66FFFFFF);
-        tip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        tip.setPadding(dp(SIDE_MARGIN + 8), dp(12), dp(SIDE_MARGIN), 0);
-        column.addView(tip);
+        if (!columns) {
+            TextView tip = new TextView(this);
+            tip.setText("Hold OK on an app for options");
+            tip.setTextColor(0x66FFFFFF);
+            tip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            tip.setPadding(dp(SIDE_MARGIN + 8), dp(12), dp(SIDE_MARGIN), 0);
+            column.addView(tip);
+        }
 
         rowsScroll = new SnapScrollView(this);
         rowsScroll.setVerticalScrollBarEnabled(false);
         rowsScroll.setVerticalFadingEdgeEnabled(true);
         rowsScroll.setFadingEdgeLength(dp(40));
-        rowsScroll.addView(column, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        home.addView(rowsScroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        if (columns) {
+            columnsScroll = new HorizontalScrollView(this);
+            columnsScroll.setHorizontalScrollBarEnabled(false);
+            columnsScroll.setClipChildren(false);
+            columnsScroll.setClipToPadding(false);
+            columnsScroll.addView(column, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            home.addView(columnsScroll, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        } else {
+            rowsScroll.addView(column, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            if (fan || list) {
+                LinearLayout area = new LinearLayout(this);
+                area.setOrientation(LinearLayout.HORIZONTAL);
+                area.setClipChildren(false);
+                if (fan) {
+                    area.addView(fanColumn, new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    area.addView(rowsScroll, new LinearLayout.LayoutParams(
+                            0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                } else {
+                    area.addView(rowsScroll, new LinearLayout.LayoutParams(
+                            dp(LIST_PANEL_W), ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                home.addView(area, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            } else {
+                home.addView(rowsScroll, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            }
+        }
 
         return home;
     }
 
-    private RowSection addSection(LinearLayout column, String titleText) {
+    private RowSection addSection(LinearLayout parent, String titleText, int kind) {
+        // Columns and the vertical fan sit close to their own edge, not the page margin.
+        int inset = kind == ROW_SCROLL ? dp(24) : dp(SIDE_MARGIN + 8);
         RowSection section = new RowSection();
         section.root = new LinearLayout(this);
         section.root.setOrientation(LinearLayout.VERTICAL);
@@ -456,7 +535,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         section.title.setTextColor(TITLE_REST);
         section.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         section.title.setTypeface(Fonts.displayTitle(this));
-        section.title.setPadding(dp(SIDE_MARGIN + 8), 0, 0, dp(2));
+        section.title.setPadding(inset, 0, 0, dp(2));
         section.root.addView(section.title);
 
         // Shown in place of the tiles (for example "add a key"). It can be
@@ -464,6 +543,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         final RowSection self = section;
         final TextView message = new TextView(this);
         section.message = message;
+        if (kind == ROW_SCROLL) {
+            message.setMaxWidth(dp(240)); // A column has no fixed width, so keep messages narrow.
+        }
         message.setTextColor(Color.WHITE);
         message.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         message.setLineSpacing(dp(4), 1f);
@@ -487,27 +569,54 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         });
         LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        messageParams.setMargins(dp(SIDE_MARGIN + 8), dp(16), dp(SIDE_MARGIN), dp(16));
+        messageParams.setMargins(inset, dp(16), kind == ROW_SCROLL ? dp(16) : dp(SIDE_MARGIN), dp(16));
         section.root.addView(message, messageParams);
 
+        section.kind = kind;
         section.row = new LinearLayout(this);
-        section.row.setOrientation(LinearLayout.HORIZONTAL);
+        section.row.setOrientation(kind == ROW_FLAT ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         section.row.setClipChildren(false);
         section.row.setClipToPadding(false);
-        // The side margin lives inside the row so tiles scroll edge to edge.
-        section.row.setPadding(dp(SIDE_MARGIN), dp(20), dp(SIDE_MARGIN), dp(4));
+        if (kind == ROW_FLAT) {
+            // The side margin lives inside the row so tiles scroll edge to edge.
+            section.row.setPadding(dp(SIDE_MARGIN), dp(20), dp(SIDE_MARGIN), dp(4));
+        } else {
+            section.row.setPadding(kind == ROW_LIST ? dp(SIDE_MARGIN) : dp(16), dp(16),
+                    dp(16), dp(kind == ROW_SCROLL ? 160 : 8));
+            // A 16dp gap between tiles stacked top to bottom.
+            GradientDrawable gap = new GradientDrawable();
+            gap.setSize(1, dp(16));
+            gap.setColor(0);
+            section.row.setDividerDrawable(gap);
+            section.row.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        }
 
-        section.scroll = new HorizontalScrollView(this);
-        section.scroll.setHorizontalScrollBarEnabled(false);
+        if (kind == ROW_FLAT) {
+            HorizontalScrollView across = new HorizontalScrollView(this);
+            across.setHorizontalScrollBarEnabled(false);
+            section.scroll = across;
+        } else if (kind == ROW_SCROLL) {
+            ScrollView down = new ScrollView(this);
+            down.setVerticalScrollBarEnabled(false);
+            section.scroll = down;
+        } else {
+            // The side list scrolls with the whole page, so its rows do not scroll themselves.
+            section.scroll = new FrameLayout(this);
+        }
         section.scroll.setClipChildren(false);
         section.scroll.setClipToPadding(false);
         section.scroll.addView(section.row, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        section.root.addView(section.scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        section.root.addView(section.scroll, kind == ROW_SCROLL
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1f)
+                : new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        column.addView(section.root, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        parent.addView(section.root, kind == ROW_SCROLL
+                ? new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                : new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return section;
     }
 
@@ -519,12 +628,33 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         section.scroll.setVisibility(showMessage ? View.GONE : View.VISIBLE);
     }
 
-    /** Slides the rows so the given one sits just under the clock. */
+    /** Moves the screen to the row (or item) you are on, the way the current layout wants. */
     private void snapTo(RowSection section) {
-        // The first row on screen rests low, with the next one peeking in.
-        int target = section == firstVisibleSection()
-                ? 0 : Math.max(0, section.root.getTop() - dp(6));
-        rowsScroll.smoothScrollTo(0, target);
+        if (layout.equals(LAYOUT_COLUMNS)) {
+            if (columnsScroll != null) {
+                columnsScroll.smoothScrollTo(Math.max(0, section.root.getLeft() - dp(SIDE_MARGIN)), 0);
+            }
+        } else if (layout.equals(LAYOUT_LIST)) {
+            // One long list: keep the focused item in the middle of the screen.
+            View focused = getCurrentFocus();
+            if (focused != null && isInside(focused, column)) {
+                Rect r = new Rect();
+                focused.getDrawingRect(r);
+                column.offsetDescendantRectToMyCoords(focused, r);
+                rowsScroll.smoothScrollTo(0, Math.max(0, r.centerY() - rowsScroll.getHeight() / 2));
+            }
+        } else if (layout.equals(LAYOUT_FAN) && section == favorites) {
+            // The fan centres itself in its own column.
+        } else if (layout.equals(LAYOUT_SNAP)) {
+            int target = section.root.getTop() + section.root.getHeight() / 2
+                    - rowsScroll.getHeight() / 2;
+            rowsScroll.smoothScrollTo(0, Math.max(0, target));
+        } else {
+            // Classic: the first row on screen rests low, with the next one peeking in.
+            int target = section == firstVisibleSection()
+                    ? 0 : Math.max(0, section.root.getTop() - dp(6));
+            rowsScroll.smoothScrollTo(0, target);
+        }
         applyRowDepth(section);
     }
 
@@ -545,6 +675,13 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
      * shrink and dim the further away they are.
      */
     private void applyCarousel(View centerTile) {
+        if (layout.equals(LAYOUT_FAN)) {
+            applyVerticalFan(centerTile);
+            return;
+        }
+        if (!layout.equals(LAYOUT_CLASSIC) && !layout.equals(LAYOUT_SNAP)) {
+            return; // The side list and columns show Favorites plainly.
+        }
         LinearLayout row = favorites.row;
         int center = row.indexOfChild(centerTile);
         if (center < 0) {
@@ -586,7 +723,52 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         // Keep the centre tile in the middle of the screen.
         int target = centerTile.getLeft() + centerTile.getWidth() / 2
                 - favorites.scroll.getWidth() / 2;
-        favorites.scroll.smoothScrollTo(Math.max(0, target), 0);
+        smoothScroll(favorites.scroll, Math.max(0, target), 0);
+    }
+
+    /**
+     * The Favorites fan turned on its side: the focused app large and flat in
+     * the middle of its column, the ones above and below tipped toward it.
+     */
+    private void applyVerticalFan(View centerTile) {
+        LinearLayout row = favorites.row;
+        int center = row.indexOfChild(centerTile);
+        if (center < 0) {
+            return;
+        }
+        float density = density();
+        float height = dp(FAV_H);
+        float pitch = centerTile.getHeight() > 0 ? centerTile.getHeight() + dp(16) : height + dp(44);
+        double foreshorten = Math.cos(Math.toRadians(FAN_TURN_DEG));
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View tile = row.getChildAt(i);
+            int distance = i - center;
+            int far = Math.abs(distance);
+            // Positive rotationX brings the top edge forward: above the centre the outer
+            // (top) edge comes toward you, below it the bottom edge does, so they face the middle.
+            float turn = distance == 0 ? 0f : (distance < 0 ? FAN_TURN_DEG : -FAN_TURN_DEG);
+            float scale = fanScale(far);
+            float alpha = distance == 0 ? 1f : Math.max(0.4f, 0.82f - 0.14f * (far - 1));
+            float shift = 0f;
+            if (far > 0) {
+                float edge = height * FOCUS_SCALE / 2f + dp(12);
+                float previous = 0f;
+                for (int k = 1; k <= far; k++) {
+                    float seen = (float) (height * fanScale(k) * foreshorten);
+                    edge += (k == 1 ? 0f : previous / 2f + dp(4)) + seen / 2f;
+                    previous = seen;
+                }
+                shift = Math.signum(distance) * (edge - far * pitch);
+            }
+            tile.setCameraDistance(9000 * density);
+            tile.setPivotX(tile.getWidth() / 2f);
+            tile.setPivotY(height / 2f);
+            tile.animate().rotationX(turn).rotationY(0f).scaleX(scale).scaleY(scale)
+                    .alpha(alpha).translationY(shift).setDuration(280).start();
+        }
+        int target = centerTile.getTop() + Math.round(height / 2f)
+                - favorites.scroll.getHeight() / 2;
+        smoothScroll(favorites.scroll, 0, Math.max(0, target));
     }
 
     private static float fanScale(int far) {
@@ -626,13 +808,18 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
             section.title.setTextColor(section == active ? accent : TITLE_REST);
         }
         activeRow = active;
+        // Snap pushes the other rows far back; the side list is one list, so nothing dims.
+        boolean snap = layout.equals(LAYOUT_SNAP);
+        boolean list = layout.equals(LAYOUT_LIST);
+        float backScale = snap ? 0.9f : (list || layout.equals(LAYOUT_COLUMNS) ? 1f : 0.96f);
+        float backAlpha = snap ? 0.3f : (list ? 1f : 0.55f);
         for (RowSection section : sections) {
             boolean front = section == active;
             section.root.setPivotX(dp(SIDE_MARGIN));
             section.root.setPivotY(section.root.getHeight() / 2f);
             section.root.animate()
-                    .scaleX(front ? 1f : 0.96f).scaleY(front ? 1f : 0.96f)
-                    .alpha(front ? 1f : 0.55f)
+                    .scaleX(front ? 1f : backScale).scaleY(front ? 1f : backScale)
+                    .alpha(front ? 1f : backAlpha)
                     .setDuration(220).start();
         }
     }
@@ -664,6 +851,74 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
                 Shader.TileMode.CLAMP);
         home.setRenderEffect(on ? blur : null);
         background.setRenderEffect(on && blurBackground ? blur : null);
+    }
+
+    private static boolean isInside(View view, View ancestor) {
+        for (android.view.ViewParent p = view.getParent(); p != null; p = p.getParent()) {
+            if (p == ancestor) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String rowLayout() {
+        String saved = prefs.text(PREF_ROW_LAYOUT);
+        return Arrays.asList(LAYOUTS).contains(saved) ? saved : LAYOUT_CLASSIC;
+    }
+
+    private boolean listStyle() {
+        return layout.equals(LAYOUT_LIST);
+    }
+
+    private static void smoothScroll(FrameLayout scroll, int x, int y) {
+        if (scroll instanceof HorizontalScrollView) {
+            ((HorizontalScrollView) scroll).smoothScrollTo(x, y);
+        } else if (scroll instanceof ScrollView) {
+            ((ScrollView) scroll).smoothScrollTo(x, y);
+        }
+    }
+
+    /** Customize, Row layout: pick one of the five, then rebuild the home screen. */
+    private void chooseRowLayout() {
+        int current = Arrays.asList(LAYOUTS).indexOf(layout);
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Row layout")
+                .setSingleChoiceItems(LAYOUT_NAMES, current, (dialog, which) -> {
+                    dialog.dismiss();
+                    if (!LAYOUTS[which].equals(layout)) {
+                        prefs.saveText(PREF_ROW_LAYOUT, LAYOUTS[which]);
+                        recreate();
+                    }
+                })
+                .show();
+    }
+
+    /**
+     * Side list: a tile becomes one line of the list, artwork on the left and
+     * its words beside it, always readable.
+     */
+    private void listify(LinearLayout tile, View card, TextView... words) {
+        tile.removeAllViews();
+        tile.setOrientation(LinearLayout.HORIZONTAL);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.addView(card, new LinearLayout.LayoutParams(dp(LIST_W), dp(LIST_H)));
+        LinearLayout text = new LinearLayout(this);
+        text.setOrientation(LinearLayout.VERTICAL);
+        text.setPadding(dp(16), 0, 0, 0);
+        boolean first = true;
+        for (TextView word : words) {
+            if (word == null) {
+                continue;
+            }
+            word.setGravity(Gravity.START);
+            word.setPadding(0, first ? 0 : dp(4), 0, 0);
+            word.setTextSize(TypedValue.COMPLEX_UNIT_SP, first ? 15 : 13);
+            text.addView(word, new LinearLayout.LayoutParams(
+                    dp(LIST_TEXT_W), ViewGroup.LayoutParams.WRAP_CONTENT));
+            first = false;
+        }
+        tile.addView(text);
     }
 
     private RowSection firstVisibleSection() {
@@ -728,6 +983,10 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         for (String id : rowOrder()) {
             RowSection section = sectionById(id);
             if (section == null) {
+                continue;
+            }
+            if (section.root.getParent() != null && section.root.getParent() != column) {
+                setHasContent(section, section.hasContent); // The vertical fan's own column.
                 continue;
             }
             column.removeView(section.root);
@@ -868,10 +1127,13 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         label.setGravity(Gravity.CENTER);
         label.setPadding(0, dp(12), 0, 0);
         // Home rows hide the name until focused; the apps panel always shows it, dimmed.
-        final float restingAlpha = section != null ? 0f : 0.6f;
+        final float restingAlpha = section != null ? (listStyle() ? 0.85f : 0f) : 0.6f;
         label.setAlpha(restingAlpha);
         tile.addView(label, new LinearLayout.LayoutParams(
                 dp(widthDp), ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (section != null && listStyle()) {
+            listify(tile, card, label);
+        }
 
         tile.setOnFocusChangeListener((v, focused) -> {
             float scale = focused ? FOCUS_SCALE : 1f;
@@ -947,6 +1209,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         channel.setAlpha(0.6f);
         tile.addView(channel, new LinearLayout.LayoutParams(
                 dp(VIDEO_W), ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (listStyle()) {
+            listify(tile, card, title, channel);
+        }
 
         tile.setOnFocusChangeListener((v, focused) -> {
             float scale = focused ? VIDEO_FOCUS_SCALE : 1f;
@@ -1464,8 +1729,10 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
                 detail = detail.isEmpty() ? appName : appName + "  -  " + detail;
             }
         }
+        TextView secondLine = null;
         if (!detail.isEmpty()) {
             TextView second = new TextView(this);
+            secondLine = second;
             second.setText(detail);
             second.setTextColor(TEXT_DIM);
             second.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
@@ -1475,6 +1742,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
             second.setAlpha(0.6f);
             tile.addView(second, new LinearLayout.LayoutParams(
                     dp(VIDEO_W), ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        if (listStyle()) {
+            listify(tile, card, title, secondLine);
         }
 
         tile.setOnFocusChangeListener((v, focused) -> {
@@ -1748,6 +2018,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
             prefs.saveMotion(enabled);
             background.setMotion(enabled);
         });
+        addSettingsLine(list, "Row layout",
+                LAYOUT_NAMES[Math.max(0, Arrays.asList(LAYOUTS).indexOf(layout))],
+                this::chooseRowLayout);
 
         addSettingsHeading(list, "Rows on the home screen");
         final List<String> order = rowOrder();
@@ -1949,7 +2222,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
                     actions.get(which).run();
                     applyRowOrder();
                     // The row keeps its place in the list unless it was moved.
-                    int line = 2 + rowOrder().indexOf(section.id);
+                    int line = 3 + rowOrder().indexOf(section.id);
                     openSettings(line);
                 })
                 .show();

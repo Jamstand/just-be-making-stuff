@@ -118,14 +118,16 @@ final class Depth {
         card.animate().scaleX(scale).scaleY(scale).translationZ(LIFT_DP * d)
                 .setDuration(LIFT_MS).setInterpolator(SETTLE).start();
 
-        // The tilt leans the slab away from the way it was pushed, then lets it settle flat.
+        // The tilt brings the slab's leading edge toward you, then lets it settle flat.
         float rotationX = 0f;
         float rotationY = 0f;
         switch (recentDirection()) {
             case RIGHT: rotationY = -TILT_Y_DEG; break;
             case LEFT: rotationY = TILT_Y_DEG; break;
-            case DOWN: rotationX = TILT_X_DEG; break;
-            case UP: rotationX = -TILT_X_DEG; break;
+            // Positive rotationX brings the top edge forward (Skia's camera maths),
+            // so moving down tips the bottom edge toward you, as right does the right edge.
+            case DOWN: rotationX = -TILT_X_DEG; break;
+            case UP: rotationX = TILT_X_DEG; break;
             default: break;
         }
         if (rotationX != 0f || rotationY != 0f) {

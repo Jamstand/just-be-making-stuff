@@ -84,6 +84,13 @@ is a design mockup of it, not a photo of the real app.
 - **Customize:** Glass Home's own settings screen.
   - *Theme* opens a grid with a preview of all 13 themes. Moving onto one shows it
     full-screen behind the grid; OK keeps it, Back cancels.
+  - *Row layout* switches between five ways of showing the rows:
+    *Classic rows* (across, the row you are on under the clock, Favorites fanned),
+    *Rows that snap to the middle* (the row you are on slides to the middle, the
+    others fade far back), *Side list* (one list down the left, artwork and names
+    side by side), *Vertical fan* (Favorites as a 3D fan up and down the left side,
+    the other rows beside it) and *Columns* (every row is a column; left and right
+    move between them, up and down within one).
   - *Background motion* turns the slow drift of the room light on (it is off by
     default, and the screensaver follows the same setting).
   - *Rows*: show, hide or reorder each home-screen row (Favorites always shows).
