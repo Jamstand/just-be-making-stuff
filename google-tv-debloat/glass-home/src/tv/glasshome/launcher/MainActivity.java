@@ -84,7 +84,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
 
     private static final int GLASS = 0x24FFFFFF;
-    private static final int GLASS_EDGE = 0x38FFFFFF;
+    private static final int GLASS_EDGE = 0x1AFFFFFF;
+    /** Overlay panels: a near-opaque graphite surface, the same ramp as the phone page. */
+    private static final int PANEL = 0xF0141417;
     private static final int TEXT_DIM = 0xB3FFFFFF;
 
     /** One titled horizontal row on the home screen. */
@@ -308,7 +310,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.TOP);
-        topBar.setPadding(dp(SIDE_MARGIN), dp(30), dp(SIDE_MARGIN), 0);
+        topBar.setPadding(dp(SIDE_MARGIN), dp(32), dp(SIDE_MARGIN), 0);
 
         LinearLayout clockBlock = new LinearLayout(this);
         clockBlock.setOrientation(LinearLayout.VERTICAL);
@@ -330,7 +332,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         date.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         date.setShadowLayer(dp(8), 0, dp(1), 0x66000000);
-        date.setPadding(dp(3), dp(2), 0, 0);
+        date.setPadding(dp(4), dp(4), 0, 0);
         clockBlock.addView(date);
 
         topBar.addView(clockBlock, new LinearLayout.LayoutParams(
@@ -339,7 +341,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setGravity(Gravity.CENTER_VERTICAL);
-        buttons.setPadding(0, dp(10), 0, 0);
+        buttons.setPadding(0, dp(12), 0, 0);
         buttons.addView(makePill("All Apps", v -> openAllApps()));
         buttons.addView(makePill("TV Settings", v -> openSystemScreen(Settings.ACTION_SETTINGS)));
         buttons.addView(makePill("Wi-Fi", v -> openSystemScreen(Settings.ACTION_WIFI_SETTINGS)));
@@ -380,11 +382,11 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         applyRowOrder();
 
         TextView tip = new TextView(this);
-        tip.setText("Hold OK on an app for options.  Glass Home "
+        tip.setText("Hold OK on an app for options  \u00B7  Glass Home "
                 + Updater.installedName(this));
         tip.setTextColor(0x66FFFFFF);
         tip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        tip.setPadding(dp(SIDE_MARGIN + 8), dp(10), dp(SIDE_MARGIN), 0);
+        tip.setPadding(dp(SIDE_MARGIN + 8), dp(12), dp(SIDE_MARGIN), 0);
         column.addView(tip);
 
         rowsScroll = new SnapScrollView(this);
@@ -405,14 +407,13 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         section.root.setOrientation(LinearLayout.VERTICAL);
         section.root.setClipChildren(false);
         section.root.setClipToPadding(false);
-        section.root.setPadding(0, 0, 0, dp(10));
+        section.root.setPadding(0, 0, 0, dp(12));
 
         section.title = new TextView(this);
         section.title.setText(titleText);
         section.title.setTextColor(TEXT_DIM);
         section.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         section.title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        section.title.setLetterSpacing(0.08f);
         section.title.setShadowLayer(dp(6), 0, dp(1), 0x66000000);
         section.title.setPadding(dp(SIDE_MARGIN + 8), 0, 0, dp(2));
         section.root.addView(section.title);
@@ -424,8 +425,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         section.message = message;
         message.setTextColor(Color.WHITE);
         message.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        message.setLineSpacing(dp(3), 1f);
-        message.setPadding(dp(18), dp(14), dp(18), dp(14));
+        message.setLineSpacing(dp(4), 1f);
+        message.setPadding(dp(20), dp(16), dp(20), dp(16));
         message.setBackground(glass(GLASS, GLASS_EDGE, 16));
         message.setFocusable(true);
         message.setClickable(true);
@@ -445,7 +446,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         });
         LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        messageParams.setMargins(dp(SIDE_MARGIN + 8), dp(14), dp(SIDE_MARGIN), dp(16));
+        messageParams.setMargins(dp(SIDE_MARGIN + 8), dp(16), dp(SIDE_MARGIN), dp(16));
         section.root.addView(message, messageParams);
 
         section.row = new LinearLayout(this);
@@ -453,7 +454,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         section.row.setClipChildren(false);
         section.row.setClipToPadding(false);
         // The side margin lives inside the row so tiles scroll edge to edge.
-        section.row.setPadding(dp(SIDE_MARGIN), dp(18), dp(SIDE_MARGIN), dp(4));
+        section.row.setPadding(dp(SIDE_MARGIN), dp(20), dp(SIDE_MARGIN), dp(4));
 
         section.scroll = new HorizontalScrollView(this);
         section.scroll.setHorizontalScrollBarEnabled(false);
@@ -562,8 +563,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(glass(0x2EFFFFFF, GLASS_EDGE, 28));
-        panel.setPadding(dp(20), dp(18), dp(20), dp(8));
+        panel.setBackground(glass(PANEL, GLASS_EDGE, 24));
+        panel.setPadding(dp(24), dp(20), dp(24), dp(8));
         panel.setClipChildren(false);
 
         TextView title = new TextView(this);
@@ -571,14 +572,14 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         title.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-        title.setPadding(dp(14), 0, 0, dp(4));
+        title.setPadding(dp(16), 0, 0, dp(4));
         panel.addView(title);
 
         allAppsGrid = new GridLayout(this);
         allAppsGrid.setColumnCount(GRID_COLUMNS);
         allAppsGrid.setClipChildren(false);
         allAppsGrid.setClipToPadding(false);
-        allAppsGrid.setPadding(dp(6), dp(12), dp(6), dp(16));
+        allAppsGrid.setPadding(dp(8), dp(12), dp(8), dp(16));
 
         allAppsScroll = new ScrollView(this);
         allAppsScroll.setVerticalScrollBarEnabled(false);
@@ -592,7 +593,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         FrameLayout.LayoutParams panelParams = matchParent();
-        panelParams.setMargins(dp(36), dp(30), dp(36), dp(30));
+        panelParams.setMargins(dp(36), dp(32), dp(36), dp(32));
         allAppsOverlay.addView(panel, panelParams);
         return allAppsOverlay;
     }
@@ -606,14 +607,14 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         pill.setSingleLine(true);
         pill.setPadding(dp(16), dp(8), dp(16), dp(8));
-        pill.setBackground(glass(GLASS, GLASS_EDGE, 20));
+        pill.setBackground(glass(GLASS, GLASS_EDGE, 12));
         pill.setFocusable(true);
         pill.setClickable(true);
         pill.setOnClickListener(action);
         pill.setOnFocusChangeListener((v, focused) -> {
             pill.setBackground(focused
-                    ? glass(0xF2FFFFFF, Color.WHITE, 20)
-                    : glass(GLASS, GLASS_EDGE, 20));
+                    ? glass(0xF2FFFFFF, Color.WHITE, 12)
+                    : glass(GLASS, GLASS_EDGE, 12));
             pill.setTextColor(focused ? 0xFF101014 : Color.WHITE);
             pill.animate().scaleX(focused ? 1.06f : 1f).scaleY(focused ? 1.06f : 1f)
                     .setDuration(ANIM_MS).start();
@@ -623,7 +624,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins(dp(5), 0, dp(5), 0);
+        params.setMargins(dp(4), 0, dp(4), 0);
         pill.setLayoutParams(params);
         return pill;
     }
@@ -747,7 +748,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setShadowLayer(dp(6), 0, dp(1), 0x99000000);
-        title.setPadding(dp(2), dp(11), dp(2), 0);
+        title.setPadding(dp(2), dp(12), dp(2), 0);
         title.setAlpha(0.75f);
         tile.addView(title, new LinearLayout.LayoutParams(
                 dp(VIDEO_W), ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -948,7 +949,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
             }
             View tile = makeTile(entry, GRID_W, GRID_H, null);
             GridLayout.LayoutParams params = new GridLayout.LayoutParams();
-            params.setMargins(dp(9), dp(8), dp(9), dp(10));
+            params.setMargins(dp(8), dp(8), dp(8), dp(12));
             allAppsGrid.addView(tile, params);
             if (entry.key.equals(focusKey)) {
                 toFocus = tile;
@@ -1263,7 +1264,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setShadowLayer(dp(6), 0, dp(1), 0x99000000);
-        title.setPadding(dp(2), dp(11), dp(2), 0);
+        title.setPadding(dp(2), dp(12), dp(2), 0);
         title.setAlpha(0.75f);
         tile.addView(title, new LinearLayout.LayoutParams(
                 dp(VIDEO_W), ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1531,8 +1532,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(glass(0x33FFFFFF, GLASS_EDGE, 28));
-        panel.setPadding(dp(22), dp(18), dp(22), dp(12));
+        panel.setBackground(glass(PANEL, GLASS_EDGE, 24));
+        panel.setPadding(dp(24), dp(20), dp(24), dp(12));
 
         TextView title = new TextView(this);
         title.setText("Customize");
@@ -1544,7 +1545,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         final LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(4), dp(4), dp(4), dp(10));
+        list.setPadding(dp(4), dp(4), dp(4), dp(12));
         list.setClipChildren(false);
         list.setClipToPadding(false);
 
@@ -1631,7 +1632,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
                 dp(600), ViewGroup.LayoutParams.MATCH_PARENT);
         panelParams.gravity = Gravity.CENTER_HORIZONTAL;
-        panelParams.setMargins(0, dp(30), 0, dp(30));
+        panelParams.setMargins(0, dp(32), 0, dp(32));
         settingsOverlay.addView(panel, panelParams);
         settingsOverlay.setVisibility(View.VISIBLE);
 
@@ -1664,8 +1665,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         heading.setTextColor(TEXT_DIM);
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        heading.setLetterSpacing(0.08f);
-        heading.setPadding(dp(10), dp(14), 0, dp(4));
+        heading.setPadding(dp(12), dp(16), 0, dp(4));
         list.addView(heading);
     }
 
@@ -1675,7 +1675,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         final LinearLayout line = new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(dp(16), dp(11), dp(16), dp(11));
+        line.setPadding(dp(16), dp(12), dp(16), dp(12));
         line.setBackground(glass(0x14FFFFFF, 0, 14));
         line.setFocusable(true);
         line.setClickable(true);
@@ -1721,7 +1721,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins(0, dp(3), 0, dp(3));
+        params.setMargins(0, dp(2), 0, dp(2));
         list.addView(line, params);
     }
 
@@ -1828,8 +1828,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(glass(0x29FFFFFF, GLASS_EDGE, 28));
-        panel.setPadding(dp(20), dp(18), dp(20), dp(8));
+        panel.setBackground(glass(0x8C0B0B0D, GLASS_EDGE, 24));
+        panel.setPadding(dp(24), dp(20), dp(24), dp(8));
         panel.setClipChildren(false);
 
         TextView title = new TextView(this);
@@ -1837,21 +1837,21 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         title.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-        title.setPadding(dp(14), 0, 0, dp(4));
+        title.setPadding(dp(16), 0, 0, dp(4));
         panel.addView(title);
 
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(GRID_COLUMNS);
         grid.setClipChildren(false);
         grid.setClipToPadding(false);
-        grid.setPadding(dp(6), dp(12), dp(6), dp(16));
+        grid.setPadding(dp(8), dp(12), dp(8), dp(16));
 
         int current = prefs.palette();
         View toFocus = null;
         for (int i = 0; i < GradientView.PALETTES.length; i++) {
             View tile = makeThemeTile(i);
             GridLayout.LayoutParams params = new GridLayout.LayoutParams();
-            params.setMargins(dp(9), dp(8), dp(9), dp(10));
+            params.setMargins(dp(8), dp(8), dp(8), dp(12));
             grid.addView(tile, params);
             if (i == current || toFocus == null) {
                 toFocus = tile;
@@ -1870,7 +1870,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         FrameLayout.LayoutParams panelParams = matchParent();
-        panelParams.setMargins(dp(36), dp(30), dp(36), dp(30));
+        panelParams.setMargins(dp(36), dp(32), dp(36), dp(32));
         themeOverlay.addView(panel, panelParams);
 
         // The Customize screen steps aside so the preview behind is visible.

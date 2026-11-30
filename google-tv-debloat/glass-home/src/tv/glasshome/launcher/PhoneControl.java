@@ -455,11 +455,21 @@ final class PhoneControl {
         try {
             status.put("version", Updater.installedName(context));
             status.put("canWrite", SystemSettings.canWrite(context));
-            JSONArray themes = new JSONArray();
+            // Each theme's colours, so the phone can draw the same background.
+            JSONArray palettes = new JSONArray();
             for (GradientView.Palette palette : GradientView.PALETTES) {
-                themes.put(palette.name);
+                JSONObject item = new JSONObject();
+                item.put("name", palette.name);
+                item.put("base", hexColor(palette.base));
+                JSONArray glows = new JSONArray();
+                for (int glow : palette.blobs) {
+                    glows.put(hexColor(glow));
+                }
+                item.put("glows", glows);
+                item.put("strength", palette.strength);
+                palettes.put(item);
             }
-            status.put("themes", themes);
+            status.put("palettes", palettes);
             status.put("theme", prefs.palette());
             status.put("motion", prefs.motion());
             status.put("adblock", SystemSettings.isAdBlockOn(context));
@@ -480,6 +490,10 @@ final class PhoneControl {
             // Only plain values are added.
         }
         return status;
+    }
+
+    private static String hexColor(int color) {
+        return String.format(Locale.US, "#%06X", color & 0xFFFFFF);
     }
 
     private boolean isInstalled(String packageName) {
