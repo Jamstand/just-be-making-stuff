@@ -12,26 +12,22 @@ import android.view.View;
  * A soft band of light around the edge of the screen, in the theme's accent.
  * It is the room's main light source now that the background is near-black.
  *
- * The TV cannot hear what is playing, so instead of pulsing to a beat it
- * breathes very slowly, and brightens for a moment whenever a remote button
- * is pressed, so the screen answers you.
+ * It holds still. It only brightens for a moment when a remote button is
+ * pressed, so the screen answers you, then settles back.
  */
 final class EdgeGlow extends View {
 
     private static final long FRAME_MS = 66;
-    private static final float BREATH_SECONDS = 9f;
-    private static final float BASE = 0.50f;
-    private static final float BREATH = 0.14f;
-    private static final float BUMP = 0.32f;
+    private static final float BASE = 0.32f;
+    private static final float BUMP = 0.28f;
     private static final long BUMP_MS = 700;
     /** How far the light reaches in from each edge, as a share of the screen height. */
-    private static final float REACH = 0.10f;
+    private static final float REACH = 0.08f;
 
     private final Paint top = new Paint(Paint.DITHER_FLAG);
     private final Paint bottom = new Paint(Paint.DITHER_FLAG);
     private final Paint left = new Paint(Paint.DITHER_FLAG);
     private final Paint right = new Paint(Paint.DITHER_FLAG);
-    private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int color = 0xFFFFA24C;
     private boolean running = false;
     private long bumpedAt = 0L;
@@ -39,8 +35,9 @@ final class EdgeGlow extends View {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            if (running) {
-                invalidate();
+            invalidate();
+            // Only redraw while a brightening is fading; otherwise the glow is still.
+            if (running && SystemClock.uptimeMillis() - bumpedAt < BUMP_MS) {
                 postDelayed(this, FRAME_MS);
             }
         }
@@ -61,16 +58,15 @@ final class EdgeGlow extends View {
     void setRunning(boolean on) {
         running = on;
         removeCallbacks(tick);
-        if (on) {
-            post(tick);
-        }
+        invalidate();
     }
 
     /** A remote button was pressed: brighten briefly. */
     void bump() {
         bumpedAt = SystemClock.uptimeMillis();
-        if (!running) {
-            invalidate();
+        if (running) {
+            removeCallbacks(tick);
+            post(tick);
         }
     }
 
@@ -91,9 +87,6 @@ final class EdgeGlow extends View {
         bottom.setShader(new LinearGradient(0, h, 0, h - reach, fade, stops, Shader.TileMode.CLAMP));
         left.setShader(new LinearGradient(0, 0, reach, 0, fade, stops, Shader.TileMode.CLAMP));
         right.setShader(new LinearGradient(w, 0, w - reach, 0, fade, stops, Shader.TileMode.CLAMP));
-        rim.setColor(color);
-        rim.setStyle(Paint.Style.STROKE);
-        rim.setStrokeWidth(2 * getResources().getDisplayMetrics().density);
     }
 
     @Override
@@ -109,11 +102,9 @@ final class EdgeGlow extends View {
         if (w == 0 || h == 0 || top.getShader() == null) {
             return;
         }
-        float seconds = SystemClock.uptimeMillis() / 1000f;
-        float breath = (float) Math.sin(seconds * 2 * Math.PI / BREATH_SECONDS);
         long sinceBump = SystemClock.uptimeMillis() - bumpedAt;
         float bump = sinceBump < BUMP_MS ? 1f - sinceBump / (float) BUMP_MS : 0f;
-        float strength = Math.min(1f, BASE + BREATH * breath + BUMP * bump * bump);
+        float strength = Math.min(1f, BASE + BUMP * bump * bump);
         int alpha = Math.round(255 * strength);
 
         float reach = h * REACH;
@@ -121,12 +112,9 @@ final class EdgeGlow extends View {
         bottom.setAlpha(alpha);
         left.setAlpha(alpha);
         right.setAlpha(alpha);
-        rim.setAlpha(Math.round(alpha * 0.8f));
         canvas.drawRect(0, 0, w, reach, top);
         canvas.drawRect(0, h - reach, w, h, bottom);
         canvas.drawRect(0, 0, reach, h, left);
         canvas.drawRect(w - reach, 0, w, h, right);
-        float inset = rim.getStrokeWidth() / 2f;
-        canvas.drawRect(inset, inset, w - inset, h - inset, rim);
     }
 }

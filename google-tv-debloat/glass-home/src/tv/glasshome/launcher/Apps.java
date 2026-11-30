@@ -229,7 +229,8 @@ final class Apps {
         }
 
         boolean motion() {
-            return store.getBoolean(KEY_MOTION, true);
+            // Off unless chosen in Customize: nothing on screen moves on its own by default.
+            return store.getBoolean(KEY_MOTION, false);
         }
 
         void saveMotion(boolean enabled) {

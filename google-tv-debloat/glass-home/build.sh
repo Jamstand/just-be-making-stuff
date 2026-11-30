@@ -9,10 +9,10 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 : "${ANDROID_HOME:?Set ANDROID_HOME to your Android SDK folder}"
 
-VERSION_CODE=15
-VERSION_NAME=1.14
+VERSION_CODE=16
+VERSION_NAME=1.15
 # One line shown to the viewer when the app offers this build as an update.
-RELEASE_NOTES="A glowing screen edge, a fanned 3D Favorites row, heavy titles and a vivid accent from your theme."
+RELEASE_NOTES="Calmer: the edge glow holds still, titles are lighter, and nothing moves on its own unless you turn motion on."
 APK_URL="https://raw.githubusercontent.com/Jamstand/just-be-making-stuff/claude/nifty-knuth-b9brge/google-tv-debloat/GlassHome.apk"
 MIN_SDK=26
 TARGET_SDK=34

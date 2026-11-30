@@ -60,7 +60,7 @@ public class ClockDream extends DreamService {
 
         background = new GradientView(this);
         background.setPalette(prefs.palette());
-        background.setMotion(true); // Always moving here, whatever the home screen setting.
+        background.setMotion(prefs.motion()); // Follows the Background motion setting.
         background.setDim(0.45f);
         root.addView(background, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -93,7 +93,7 @@ public class ClockDream extends DreamService {
         time.setRestWeight(180);
         time.setClockColor(lamp);
         time.setClockShadow(32 * density, 12 * density, 0x99000000);
-        time.setColonTick(true);
+        time.setColonTick(false);
         clock.addView(time);
 
         FrameLayout.LayoutParams clockParams = new FrameLayout.LayoutParams(

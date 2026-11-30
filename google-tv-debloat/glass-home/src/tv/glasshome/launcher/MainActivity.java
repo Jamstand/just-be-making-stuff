@@ -366,7 +366,6 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         date.setFormat24Hour("EEEE, MMMM d");
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         date.setTypeface(Fonts.textMedium(this));
-        date.setShadowLayer(dp(8), 0, dp(1), 0x66000000);
         date.setPadding(dp(4), 0, 0, dp(4));
         dateView = date;
         clockBlock.addView(date);
@@ -375,8 +374,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         clock.setSizePx(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, CLOCK_SP,
                 getResources().getDisplayMetrics()));
         clock.setRestWeight(CLOCK_WEIGHT);
-        clock.setClockShadow(dp(24), dp(6), 0x73000000);
-        clock.setColonTick(true);
+        clock.setColonTick(false);
         clockBlock.addView(clock);
         applyClockColor(prefs.palette());
 
@@ -387,8 +385,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setGravity(Gravity.CENTER_VERTICAL);
         buttons.setPadding(0, dp(12), 0, 0);
-        buttons.addView(makePill("All Apps", v -> openAllApps()));
-        buttons.addView(makePill("TV Settings", v -> openSystemScreen(Settings.ACTION_SETTINGS)));
+        buttons.addView(makePill("All apps", v -> openAllApps()));
+        buttons.addView(makePill("TV settings", v -> openSystemScreen(Settings.ACTION_SETTINGS)));
         buttons.addView(makePill("Wi-Fi", v -> openSystemScreen(Settings.ACTION_WIFI_SETTINGS)));
         buttons.addView(makePill("Customize", v -> openSettings(0)));
         // Only appears when a newer build has been found.
@@ -457,8 +455,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         section.title.setText(titleText);
         section.title.setTextColor(TITLE_REST);
         section.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        section.title.setTypeface(Fonts.displayHeavy(this));
-        section.title.setShadowLayer(dp(6), 0, dp(1), 0x66000000);
+        section.title.setTypeface(Fonts.displayTitle(this));
         section.title.setPadding(dp(SIDE_MARGIN + 8), 0, 0, dp(2));
         section.root.addView(section.title);
 
@@ -751,10 +748,10 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         panel.setClipChildren(false);
 
         TextView title = new TextView(this);
-        title.setText("All Apps");
+        title.setText("All apps");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        title.setTypeface(Fonts.displayHeavy(this));
+        title.setTypeface(Fonts.displayTitle(this));
         title.setPadding(dp(16), 0, 0, dp(4));
         panel.addView(title);
 
@@ -869,7 +866,6 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.END);
         label.setGravity(Gravity.CENTER);
-        label.setShadowLayer(dp(6), 0, dp(1), 0x99000000);
         label.setPadding(0, dp(12), 0, 0);
         // Home rows hide the name until focused; the apps panel always shows it, dimmed.
         final float restingAlpha = section != null ? 0f : 0.6f;
@@ -936,7 +932,6 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        title.setShadowLayer(dp(6), 0, dp(1), 0x99000000);
         title.setPadding(dp(2), dp(12), dp(2), 0);
         title.setAlpha(0.75f);
         tile.addView(title, new LinearLayout.LayoutParams(
@@ -1456,7 +1451,6 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        title.setShadowLayer(dp(6), 0, dp(1), 0x99000000);
         title.setPadding(dp(2), dp(12), dp(2), 0);
         title.setAlpha(0.75f);
         tile.addView(title, new LinearLayout.LayoutParams(
@@ -1733,7 +1727,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         title.setText("Customize");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        title.setTypeface(Fonts.displayHeavy(this));
+        title.setTypeface(Fonts.displayTitle(this));
         title.setPadding(dp(8), 0, 0, dp(8));
         panel.addView(title);
 
@@ -1860,7 +1854,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         heading.setText(text);
         heading.setTextColor(TEXT_DIM);
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        heading.setTypeface(Fonts.displayHeavy(this));
+        heading.setTypeface(Fonts.displayTitle(this));
         heading.setPadding(dp(12), dp(16), 0, dp(4));
         list.addView(heading);
     }
@@ -2032,7 +2026,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         title.setText("Theme");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        title.setTypeface(Fonts.displayHeavy(this));
+        title.setTypeface(Fonts.displayTitle(this));
         title.setPadding(dp(16), 0, 0, dp(4));
         panel.addView(title);
 

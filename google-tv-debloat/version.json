@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "1.14",
+  "versionCode": 16,
+  "versionName": "1.15",
   "apk": "https://raw.githubusercontent.com/Jamstand/just-be-making-stuff/claude/nifty-knuth-b9brge/google-tv-debloat/GlassHome.apk",
-  "notes": "A glowing screen edge, a fanned 3D Favorites row, heavy titles and a vivid accent from your theme."
+  "notes": "Calmer: the edge glow holds still, titles are lighter, and nothing moves on its own unless you turn motion on."
 }

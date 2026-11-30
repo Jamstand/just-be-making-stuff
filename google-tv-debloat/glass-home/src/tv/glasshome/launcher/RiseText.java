@@ -37,7 +37,7 @@ final class RiseText extends TextView {
         }
         animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(BASE_MS + PER_LETTER_MS * (long) text.length());
-        animator.setInterpolator(new DecelerateInterpolator(1.5f));
+        animator.setInterpolator(new DecelerateInterpolator(2f));
         animator.addUpdateListener(animation -> {
             progress = (float) animation.getAnimatedValue();
             invalidate();

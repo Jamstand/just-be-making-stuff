@@ -66,13 +66,13 @@ is a design mockup of it, not a photo of the real app.
   of the theme's lamp, with the date small above. When the minute changes, only
   the digits that changed roll up, one after another. When Home brings the screen
   back, the digits rise in while their stroke thickens from a hairline. The colon
-  fades softly once a second. On the screensaver the clock fills about half the
+  holds still. On the screensaver the clock fills about half the
   screen's height.
-- **Row titles:** heavy Red Hat Display ExtraBold. The row you move onto spells
-  its name in, letter by letter, in the theme's accent.
-- **Screen edge:** a soft band of light around the whole screen in the theme's
-  vivid accent. It breathes slowly and brightens for a moment at every remote
-  press. The room light behind it is pushed toward black, so the edge leads.
+- **Row titles:** Red Hat Display SemiBold. The row you move onto spells its name
+  in, letter by letter, in the theme's accent.
+- **Screen edge:** a soft, still band of light around the whole screen in the
+  theme's accent. It brightens for a moment at every remote press, then settles.
+  The room light behind it is pushed toward black, so the edge leads.
 - **Favorites:** a fanned 3D row. The focused app sits large and flat in the
   middle; the apps beside it turn to face it, shrink and dim with distance.
 - **Accent:** each theme's brightest light pushed to full colour (amber for
@@ -84,7 +84,8 @@ is a design mockup of it, not a photo of the real app.
 - **Customize:** Glass Home's own settings screen.
   - *Theme* opens a grid with a preview of all 13 themes. Moving onto one shows it
     full-screen behind the grid; OK keeps it, Back cancels.
-  - *Background motion* turns the drift on or off.
+  - *Background motion* turns the slow drift of the room light on (it is off by
+    default, and the screensaver follows the same setting).
   - *Rows*: show, hide or reorder each home-screen row (Favorites always shows).
   - *Hidden apps*: brings back apps hidden from All Apps.
   - *Mute Disney+, Hulu and HBO Max ads* and *Glass Home screensaver*: on/off switches.
