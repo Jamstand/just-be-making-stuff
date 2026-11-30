@@ -70,7 +70,10 @@ public class ClockDream extends DreamService {
         time.setFormat24Hour("H:mm");
         time.setTextColor(Color.WHITE);
         time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 96);
-        time.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
+        time.setTypeface(Fonts.displayLight(this));
+        // A deep, soft shadow lifts the clock off the room light behind it.
+        time.setShadowLayer(28 * getResources().getDisplayMetrics().density,
+                0, 10 * getResources().getDisplayMetrics().density, 0x99000000);
         time.setIncludeFontPadding(false);
         time.setAlpha(0.9f);
         clock.addView(time);
@@ -80,7 +83,9 @@ public class ClockDream extends DreamService {
         date.setFormat24Hour("EEEE, MMMM d");
         date.setTextColor(Color.WHITE);
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        date.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        date.setTypeface(Fonts.textRegular(this));
+        date.setShadowLayer(12 * getResources().getDisplayMetrics().density,
+                0, 4 * getResources().getDisplayMetrics().density, 0x80000000);
         date.setAlpha(0.65f);
         clock.addView(date);
 

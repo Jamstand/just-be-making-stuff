@@ -1,6 +1,6 @@
 {
-  "versionCode": 12,
-  "versionName": "1.11",
+  "versionCode": 13,
+  "versionName": "1.12",
   "apk": "https://raw.githubusercontent.com/Jamstand/just-be-making-stuff/claude/nifty-knuth-b9brge/google-tv-debloat/GlassHome.apk",
-  "notes": "Cleaner look on the TV and the phone page, with a live preview of the TV theme on the phone."
+  "notes": "New lit-glass look: tiles lift, tilt and catch the light, frosted panels, lighting-mood themes and a new font."
 }

@@ -12,6 +12,8 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -54,6 +56,9 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     public static final String EXTRA_API_KEY = "youtube_api_key";
 
     private static final String PREF_ROW_ORDER = "row_order";
+    /** Set once the lit-glass look has been switched on, so it only happens one time. */
+    private static final String PREF_LIT_GLASS = "look_lit_glass";
+    private static final int BLUR_DP = 24;
     private static final String PREF_ROW_HIDDEN = "row_hidden_";
     private static final String PREF_HIDDEN_APPS = "hidden_apps";
     private static final String PREF_UPDATE_CHECKED = "update_checked_at";
@@ -77,7 +82,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     private static final int GRID_W = 150;
     private static final int GRID_H = 84;
     private static final int GRID_COLUMNS = 5;
-    private static final float FOCUS_SCALE = 1.12f;
+    private static final float FOCUS_SCALE = 1.10f;
     private static final float VIDEO_FOCUS_SCALE = 1.08f;
 
     private static final long VIDEO_REFRESH_MS = 30 * 60 * 1000L;
@@ -136,6 +141,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     private TextView updateButton;
     private RowSection[] sections = new RowSection[0];
     private boolean updateBusy = false;
+    /** True while a panel is open and the room light behind it is paused and blurred. */
+    private boolean backgroundFrozen = false;
 
     private List<Apps.Entry> apps = new ArrayList<>();
     private String appsSignature = null;
@@ -167,6 +174,10 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = new Apps.Prefs(this);
+        if (!prefs.flag(PREF_LIT_GLASS)) {
+            prefs.savePalette(0); // Lamplight
+            prefs.saveFlag(PREF_LIT_GLASS, true);
+        }
 
         FrameLayout root = new FrameLayout(this);
         background = new GradientView(this);
@@ -176,7 +187,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         root.addView(buildHome(), matchParent());
         root.addView(buildAllAppsOverlay(), matchParent());
         settingsOverlay = new FrameLayout(this);
-        settingsOverlay.setBackgroundColor(0xB8000000);
+        settingsOverlay.setBackgroundColor(canBlur() ? 0x59000000 : 0xB8000000);
         settingsOverlay.setVisibility(View.GONE);
         root.addView(settingsOverlay, matchParent());
         themeOverlay = new FrameLayout(this);
@@ -197,7 +208,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     @Override
     protected void onStart() {
         super.onStart();
-        background.setRunning(true);
+        background.setRunning(!backgroundFrozen);
 
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_PACKAGE_ADDED);
@@ -253,6 +264,14 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
             closeAllApps();
             goToTop();
         }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            Depth.noteKey(event.getKeyCode());
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -319,10 +338,10 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         time.setFormat12Hour("h:mm");
         time.setFormat24Hour("H:mm");
         time.setTextColor(Color.WHITE);
-        time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 64);
-        time.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
+        time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 72);
+        time.setTypeface(Fonts.displayLight(this));
         time.setIncludeFontPadding(false);
-        time.setShadowLayer(dp(12), 0, dp(2), 0x66000000);
+        time.setShadowLayer(dp(24), 0, dp(6), 0x73000000);
         clockBlock.addView(time);
 
         TextClock date = new TextClock(this);
@@ -330,7 +349,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         date.setFormat24Hour("EEEE, MMMM d");
         date.setTextColor(TEXT_DIM);
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        date.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        date.setTypeface(Fonts.textRegular(this));
         date.setShadowLayer(dp(8), 0, dp(1), 0x66000000);
         date.setPadding(dp(4), dp(4), 0, 0);
         clockBlock.addView(date);
@@ -382,8 +401,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         applyRowOrder();
 
         TextView tip = new TextView(this);
-        tip.setText("Hold OK on an app for options  \u00B7  Glass Home "
-                + Updater.installedName(this));
+        tip.setText("Hold OK on an app for options");
         tip.setTextColor(0x66FFFFFF);
         tip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         tip.setPadding(dp(SIDE_MARGIN + 8), dp(12), dp(SIDE_MARGIN), 0);
@@ -413,7 +431,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         section.title.setText(titleText);
         section.title.setTextColor(TEXT_DIM);
         section.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        section.title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        section.title.setTypeface(Fonts.textMedium(this));
         section.title.setShadowLayer(dp(6), 0, dp(1), 0x66000000);
         section.title.setPadding(dp(SIDE_MARGIN + 8), 0, 0, dp(2));
         section.root.addView(section.title);
@@ -484,6 +502,51 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         int target = section == firstVisibleSection()
                 ? 0 : Math.max(0, section.root.getTop() - dp(6));
         rowsScroll.smoothScrollTo(0, target);
+        applyRowDepth(section);
+    }
+
+    /**
+     * Layered depth: the row being used sits at full size and brightness, the
+     * others are set back a little, smaller and dimmer, like panes further away.
+     */
+    private void applyRowDepth(RowSection active) {
+        for (RowSection section : sections) {
+            boolean front = section == active;
+            section.root.setPivotX(dp(SIDE_MARGIN));
+            section.root.setPivotY(section.root.getHeight() / 2f);
+            section.root.animate()
+                    .scaleX(front ? 1f : 0.96f).scaleY(front ? 1f : 0.96f)
+                    .alpha(front ? 1f : 0.55f)
+                    .setDuration(220).start();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Frosted glass: blur and pause what is behind an open panel
+    // ------------------------------------------------------------------
+
+    private static boolean canBlur() {
+        return Build.VERSION.SDK_INT >= 31;
+    }
+
+    private float density() {
+        return getResources().getDisplayMetrics().density;
+    }
+
+    /**
+     * @param on whether a panel is open
+     * @param blurBackground false for the theme picker, which shows the room light live
+     */
+    private void setFrosted(boolean on, boolean blurBackground) {
+        backgroundFrozen = on && blurBackground;
+        background.setRunning(!backgroundFrozen);
+        if (!canBlur()) {
+            return;
+        }
+        RenderEffect blur = RenderEffect.createBlurEffect(dp(BLUR_DP), dp(BLUR_DP),
+                Shader.TileMode.CLAMP);
+        home.setRenderEffect(on ? blur : null);
+        background.setRenderEffect(on && blurBackground ? blur : null);
     }
 
     private RowSection firstVisibleSection() {
@@ -558,12 +621,12 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
     private View buildAllAppsOverlay() {
         allAppsOverlay = new FrameLayout(this);
-        allAppsOverlay.setBackgroundColor(0xB8000000);
+        allAppsOverlay.setBackgroundColor(canBlur() ? 0x59000000 : 0xB8000000);
         allAppsOverlay.setVisibility(View.GONE);
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(glass(PANEL, GLASS_EDGE, 24));
+        panel.setBackground(Depth.panel(dp(24), density(), canBlur()));
         panel.setPadding(dp(24), dp(20), dp(24), dp(8));
         panel.setClipChildren(false);
 
@@ -571,7 +634,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         title.setText("All Apps");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        title.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        title.setTypeface(Fonts.displayLight(this));
         title.setPadding(dp(16), 0, 0, dp(4));
         panel.addView(title);
 
@@ -602,24 +665,26 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
     private TextView makePill(String text, View.OnClickListener action) {
         final TextView pill = new TextView(this);
         pill.setText(text);
-        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         pill.setTextColor(Color.WHITE);
-        pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        pill.setTypeface(Fonts.textMedium(this));
         pill.setSingleLine(true);
         pill.setPadding(dp(16), dp(8), dp(16), dp(8));
-        pill.setBackground(glass(GLASS, GLASS_EDGE, 12));
+        pill.setBackground(Depth.chip(dp(12), density(), false));
+        if (Build.VERSION.SDK_INT >= 28) {
+            pill.setOutlineSpotShadowColor(0xFF000000);
+        }
         pill.setFocusable(true);
         pill.setClickable(true);
         pill.setOnClickListener(action);
         pill.setOnFocusChangeListener((v, focused) -> {
-            pill.setBackground(focused
-                    ? glass(0xF2FFFFFF, Color.WHITE, 12)
-                    : glass(GLASS, GLASS_EDGE, 12));
-            pill.setTextColor(focused ? 0xFF101014 : Color.WHITE);
+            pill.setBackground(Depth.chip(dp(12), density(), focused));
             pill.animate().scaleX(focused ? 1.06f : 1f).scaleY(focused ? 1.06f : 1f)
+                    .translationZ(focused ? dp(8) : 0)
                     .setDuration(ANIM_MS).start();
             if (focused) {
                 rowsScroll.smoothScrollTo(0, 0);
+                applyRowDepth(firstVisibleSection());
             }
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -673,6 +738,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         ring.setBackground(glass(0, Color.WHITE, 14, 2));
         ring.setVisibility(View.INVISIBLE);
         card.addView(ring, matchParent());
+        Depth.prepare(card, dp(14));
 
         tile.addView(card, new LinearLayout.LayoutParams(dp(widthDp), dp(heightDp)));
 
@@ -693,8 +759,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         tile.setOnFocusChangeListener((v, focused) -> {
             float scale = focused ? FOCUS_SCALE : 1f;
-            card.animate().scaleX(scale).scaleY(scale).setDuration(ANIM_MS).start();
-            card.setTranslationZ(focused ? dp(10) : 0);
+            Depth.focus(card, focused, scale);
             ring.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
             label.animate().alpha(focused ? 1f : restingAlpha).setDuration(ANIM_MS).start();
             if (focused && section != null) {
@@ -738,6 +803,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         ring.setBackground(glass(0, Color.WHITE, 12, 2));
         ring.setVisibility(View.INVISIBLE);
         card.addView(ring, matchParent());
+        Depth.prepare(card, dp(12));
 
         tile.addView(card, new LinearLayout.LayoutParams(dp(VIDEO_W), dp(VIDEO_H)));
 
@@ -766,8 +832,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         tile.setOnFocusChangeListener((v, focused) -> {
             float scale = focused ? VIDEO_FOCUS_SCALE : 1f;
-            card.animate().scaleX(scale).scaleY(scale).setDuration(ANIM_MS).start();
-            card.setTranslationZ(focused ? dp(10) : 0);
+            Depth.focus(card, focused, scale);
             ring.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
             title.animate().alpha(focused ? 1f : 0.75f).setDuration(ANIM_MS).start();
             if (focused) {
@@ -1254,6 +1319,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         ring.setBackground(glass(0, Color.WHITE, 12, 2));
         ring.setVisibility(View.INVISIBLE);
         card.addView(ring, matchParent());
+        Depth.prepare(card, dp(12));
 
         tile.addView(card, new LinearLayout.LayoutParams(dp(VIDEO_W), dp(VIDEO_H)));
 
@@ -1292,8 +1358,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         tile.setOnFocusChangeListener((v, focused) -> {
             float scale = focused ? VIDEO_FOCUS_SCALE : 1f;
-            card.animate().scaleX(scale).scaleY(scale).setDuration(ANIM_MS).start();
-            card.setTranslationZ(focused ? dp(10) : 0);
+            Depth.focus(card, focused, scale);
             ring.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
             title.animate().alpha(focused ? 1f : 0.75f).setDuration(ANIM_MS).start();
             if (focused) {
@@ -1364,6 +1429,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         allAppsOverlay.setAlpha(0f);
         allAppsOverlay.setVisibility(View.VISIBLE);
+        setFrosted(true, true);
         allAppsOverlay.animate().alpha(1f).setDuration(180).start();
         allAppsScroll.scrollTo(0, 0);
         if (allAppsGrid.getChildCount() > 0) {
@@ -1376,6 +1442,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
             return;
         }
         allAppsOverlay.setVisibility(View.GONE);
+        setFrosted(false, false);
         home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         if (favorites.row.getChildCount() > 0) {
             favorites.row.getChildAt(0).requestFocus();
@@ -1532,14 +1599,14 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(glass(PANEL, GLASS_EDGE, 24));
+        panel.setBackground(Depth.panel(dp(24), density(), canBlur()));
         panel.setPadding(dp(24), dp(20), dp(24), dp(12));
 
         TextView title = new TextView(this);
         title.setText("Customize");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        title.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        title.setTypeface(Fonts.displayLight(this));
         title.setPadding(dp(8), 0, 0, dp(8));
         panel.addView(title);
 
@@ -1635,6 +1702,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         panelParams.setMargins(0, dp(32), 0, dp(32));
         settingsOverlay.addView(panel, panelParams);
         settingsOverlay.setVisibility(View.VISIBLE);
+        setFrosted(true, true);
 
         // Put the remote back on the line that was just used.
         List<View> lines = new ArrayList<>();
@@ -1655,6 +1723,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         }
         settingsOverlay.setVisibility(View.GONE);
         settingsOverlay.removeAllViews();
+        setFrosted(false, false);
         home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         goToTop();
     }
@@ -1664,7 +1733,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         heading.setText(text);
         heading.setTextColor(TEXT_DIM);
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        heading.setTypeface(Fonts.textMedium(this));
         heading.setPadding(dp(12), dp(16), 0, dp(4));
         list.addView(heading);
     }
@@ -1836,7 +1905,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         title.setText("Theme");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        title.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        title.setTypeface(Fonts.displayLight(this));
         title.setPadding(dp(16), 0, 0, dp(4));
         panel.addView(title);
 
@@ -1876,6 +1945,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         // The Customize screen steps aside so the preview behind is visible.
         settingsOverlay.setVisibility(View.GONE);
         themeOverlay.setVisibility(View.VISIBLE);
+        setFrosted(true, false);
         if (toFocus != null) {
             final View target = toFocus;
             target.post(target::requestFocus);
@@ -1904,6 +1974,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         ring.setBackground(glass(0, Color.WHITE, 14, 2));
         ring.setVisibility(View.INVISIBLE);
         card.addView(ring, matchParent());
+        Depth.prepare(card, dp(14));
 
         // A fainter edge all the time, so the darkest themes still read as tiles.
         View edge = new View(this);
@@ -1926,8 +1997,7 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
 
         tile.setOnFocusChangeListener((v, focused) -> {
             float scale = focused ? FOCUS_SCALE : 1f;
-            card.animate().scaleX(scale).scaleY(scale).setDuration(ANIM_MS).start();
-            card.setTranslationZ(focused ? dp(10) : 0);
+            Depth.focus(card, focused, scale);
             ring.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
             label.animate().alpha(focused ? 1f : 0.6f).setDuration(ANIM_MS).start();
             if (focused) {
@@ -1951,6 +2021,8 @@ public class MainActivity extends Activity implements PhoneControl.Listener {
         background.setPalette(prefs.palette());
         if (backToSettings) {
             openSettings(0);
+        } else {
+            setFrosted(false, false);
         }
     }
 

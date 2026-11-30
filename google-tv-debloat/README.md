@@ -53,7 +53,17 @@ Run-Debloat.bat -DryRun
 `GlassHome.apk` is a small home-screen app built for this TV. `glass-home/mockup.png`
 is a design mockup of it, not a photo of the real app.
 
-- **Background:** dark, with soft colours that drift slowly.
+- **Look:** lit glass in a dark room. Every tile and button is a slab of glass lit
+  from one lamp above and to the left. The focused tile lifts toward you with a
+  deep shadow, tilts away from the arrow you pressed and settles flat, and one
+  sweep of light crosses it. The row you are on sits forward; the others are set
+  back, smaller and dimmer. Panels are frosted glass over a blurred, paused home
+  screen on Android 12 and newer, and solid on older versions.
+- **Background:** a dark room lit by a window and a lamp. Lighting moods
+  (Lamplight, Moonlight, Fireplace, Streetlight, Candle) come first in the theme
+  picker, then the earlier colour and monotone themes.
+- **Font:** Red Hat Display and Red Hat Text, bundled (licence in
+  `glass-home/FONT-LICENSE.txt`).
 - **Top bar:** clock and date, plus buttons for All Apps, TV Settings, Wi-Fi and
   Customize. An **Update** button appears when a newer build is available.
 - **Customize:** Glass Home's own settings screen.

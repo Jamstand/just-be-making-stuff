@@ -49,6 +49,13 @@ public class GradientView extends View {
     }
 
     public static final Palette[] PALETTES = {
+        // Lighting moods: a dark room lit by a window high up and a lamp low down.
+        // Glows sit top-left, top-right, bottom-right, bottom-left, in that order.
+        new Palette("Lamplight",   0xFF0E1118, 0xFF2C4F8C, 0xFF1C2E55, 0xFFC8873A, 0xFF7A4A22),
+        new Palette("Moonlight",   0xFF0A0D14, 0xFF3A4F7A, 0xFF5A6E96, 0xFF1A2438, 0xFF24324E),
+        new Palette("Fireplace",   0xFF120A08, 0xFF3A1A12, 0xFF2A1410, 0xFFD0662A, 0xFF8C2E1A),
+        new Palette("Streetlight", 0xFF0C0E12, 0xFF1E3A4A, 0xFF12303A, 0xFFB8892E, 0xFF4A3A1E),
+        new Palette("Candle",      0xFF0F0B08, 0xFF2A2018, 0xFF1C1612, 0xFFC99A55, 0xFF6A4A2A),
         new Palette("Midnight", 0xFF04040C, 0xFF2A1FA8, 0xFF6A1FB0, 0xFF0A6F7A, 0xFF16307F),
         new Palette("Ember",    0xFF0A0304, 0xFFA01A40, 0xFFC4521F, 0xFF4E1560, 0xFF7A1230),
         new Palette("Ocean",    0xFF02080F, 0xFF0A5494, 0xFF0E8C9C, 0xFF0F327A, 0xFF086C60),

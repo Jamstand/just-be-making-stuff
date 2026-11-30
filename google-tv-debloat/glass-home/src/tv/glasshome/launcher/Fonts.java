@@ -1,0 +1,48 @@
+package tv.glasshome.launcher;
+
+import android.content.Context;
+import android.graphics.Typeface;
+
+/**
+ * Red Hat Display for the clock and big titles, Red Hat Text for everything
+ * else (the theme sets Text as the default). Bundled in res/font, licence in
+ * FONT-LICENSE.txt.
+ */
+final class Fonts {
+
+    private Fonts() {
+    }
+
+    private static Typeface displayLight;
+    private static Typeface textRegular;
+    private static Typeface textMedium;
+
+    static synchronized Typeface displayLight(Context context) {
+        if (displayLight == null) {
+            displayLight = load(context, R.font.redhat_display_light, "sans-serif-light");
+        }
+        return displayLight;
+    }
+
+    static synchronized Typeface textRegular(Context context) {
+        if (textRegular == null) {
+            textRegular = load(context, R.font.redhat_text_regular, "sans-serif");
+        }
+        return textRegular;
+    }
+
+    static synchronized Typeface textMedium(Context context) {
+        if (textMedium == null) {
+            textMedium = load(context, R.font.redhat_text_medium, "sans-serif-medium");
+        }
+        return textMedium;
+    }
+
+    private static Typeface load(Context context, int id, String fallback) {
+        try {
+            return context.getResources().getFont(id);
+        } catch (RuntimeException e) {
+            return Typeface.create(fallback, Typeface.NORMAL);
+        }
+    }
+}
