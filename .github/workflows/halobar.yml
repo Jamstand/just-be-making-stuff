@@ -1,0 +1,33 @@
+name: Build Halo Bar (Windows)
+
+on:
+  push:
+    paths: ["halobar/**", ".github/workflows/halobar.yml"]
+  pull_request:
+    paths: ["halobar/**", ".github/workflows/halobar.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: halobar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: halobar/src-tauri
+      - run: npm ci
+      - run: npx tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: halobar-windows
+          path: |
+            halobar/src-tauri/target/release/halobar.exe
+            halobar/src-tauri/target/release/bundle/nsis/*.exe
+            halobar/src-tauri/target/release/bundle/msi/*.msi

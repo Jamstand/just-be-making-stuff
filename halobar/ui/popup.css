@@ -1,0 +1,22 @@
+body.popup { padding: 0; }
+#card {
+  height: 100%;
+  padding: 14px;
+  background: var(--popup-bg);
+  border: 1px solid var(--bar-border);
+  border-radius: var(--bar-radius);
+  overflow: hidden;
+}
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cal-head strong { font-size: 14px; }
+.cal-head button { width: 28px; height: 28px; padding: 0; justify-content: center; }
+.cal-today { color: var(--bar-muted); font-size: 12px; margin-bottom: 10px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.cal-grid .dow { color: var(--bar-muted); font-size: 11px; padding: 4px 0; }
+.cal-grid .day { padding: 6px 0; border-radius: 6px; font-variant-numeric: tabular-nums; }
+.cal-grid .day.other { color: var(--bar-muted); opacity: 0.5; }
+.cal-grid .day.today { background: var(--bar-accent); color: var(--popup-bg); font-weight: 700; }
+.vol { display: flex; align-items: center; gap: 10px; height: 100%; }
+.vol button { height: 34px; padding: 0 9px; }
+.vol input { flex: 1; accent-color: var(--bar-accent); }
+.vol .pct { width: 38px; text-align: right; font-variant-numeric: tabular-nums; }

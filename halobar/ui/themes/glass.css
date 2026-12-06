@@ -1,0 +1,23 @@
+/* Halo Bar theme: Glass
+   A theme is any CSS. Set the variables below, and add rules if you want
+   more (e.g. `.w-clock .pill { font-weight: 800 }`). Copy this file into
+   %APPDATA%\HaloBar\themes\ under a new name to make your own. */
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-size: 13px;
+  --bar-bg: rgba(22, 24, 36, 0.72);
+  --bar-fg: #eef1f8;
+  --bar-muted: #a2abbe;
+  --bar-accent: #9db4ff;
+  --bar-border: rgba(255, 255, 255, 0.10);
+  --bar-radius: 14px;
+  --bar-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --pill-bg: rgba(255, 255, 255, 0.05);
+  --pill-hover: rgba(255, 255, 255, 0.12);
+  --pill-active: rgba(157, 180, 255, 0.22);
+  --pill-radius: 9px;
+  --gap: 6px;
+  --popup-bg: rgba(26, 28, 42, 0.97);
+  --danger: #ff7f8a;
+}
+#bar { background-image: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0)); }

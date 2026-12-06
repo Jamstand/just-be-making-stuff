@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Halo Bar Settings</title>
+  <link rel="stylesheet" href="bar.css" />
+  <style id="theme"></style>
+  <link rel="stylesheet" href="settings.css" />
+</head>
+<body class="settings">
+  <header>
+    <h1>Halo Bar</h1>
+    <span id="status" role="status"></span>
+  </header>
+  <main>
+    <section>
+      <h2>Layout</h2>
+      <label class="row">Position
+        <select id="position"><option value="top">Top</option><option value="bottom">Bottom</option></select>
+      </label>
+      <label class="row">Floating, with rounded corners <input type="checkbox" id="floating" /></label>
+      <label class="row">Height <span><input type="range" id="height" min="24" max="64" /> <output for="height"></output></span></label>
+      <label class="row">Margin around floating bar <span><input type="range" id="margin" min="0" max="24" /> <output for="margin"></output></span></label>
+      <label class="row">Reserve screen space (windows maximize below the bar) <input type="checkbox" id="reserve_space" /></label>
+      <label class="row">Hide the Windows taskbar <input type="checkbox" id="hide_windows_taskbar" /></label>
+    </section>
+
+    <section>
+      <h2>Theme</h2>
+      <label class="row">Theme <select id="theme-select"></select></label>
+      <p class="hint">Themes are CSS files. Put your own in the <code>themes</code> folder and pick it here; edits to <code>config.json</code> in the same folder are picked up live.</p>
+      <button id="open-folder" class="btn">Open settings folder</button>
+    </section>
+
+    <section class="wide">
+      <h2>Widgets</h2>
+      <p class="hint">Drag widgets between zones. Drop one in “Available” to remove it from the bar.</p>
+      <div class="zones">
+        <div><h3>Left</h3><ul class="dropzone" data-zone="left"></ul></div>
+        <div><h3>Center</h3><ul class="dropzone" data-zone="center"></ul></div>
+        <div><h3>Right</h3><ul class="dropzone" data-zone="right"></ul></div>
+        <div><h3>Available</h3><ul class="dropzone" data-zone="available"></ul></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Clock</h2>
+      <label class="row">24-hour time <input type="checkbox" id="clock.hour24" /></label>
+      <label class="row">Show seconds <input type="checkbox" id="clock.show_seconds" /></label>
+      <label class="row">Show date <input type="checkbox" id="clock.show_date" /></label>
+    </section>
+
+    <section>
+      <h2>Open apps</h2>
+      <label class="row">Icons only, no titles <input type="checkbox" id="apps_icons_only" /></label>
+      <p class="hint">Click an app to focus it, click the active app to minimize it, middle-click to close it.</p>
+    </section>
+  </main>
+  <footer>
+    <button id="reset" class="btn">Reset to defaults</button>
+    <button id="quit" class="btn danger">Quit Halo Bar</button>
+  </footer>
+  <script type="module" src="settings.js"></script>
+</body>
+</html>

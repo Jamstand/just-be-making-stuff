@@ -1,0 +1,19 @@
+/* Halo Bar theme: Paper — light and warm. */
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-size: 13px;
+  --bar-bg: rgba(248, 245, 238, 0.94);
+  --bar-fg: #2b2823;
+  --bar-muted: #8a8378;
+  --bar-accent: #c2552e;
+  --bar-border: rgba(60, 50, 30, 0.12);
+  --bar-radius: 12px;
+  --bar-shadow: 0 4px 18px rgba(60, 40, 10, 0.18);
+  --pill-bg: rgba(60, 50, 30, 0.05);
+  --pill-hover: rgba(60, 50, 30, 0.10);
+  --pill-active: rgba(194, 85, 46, 0.14);
+  --pill-radius: 8px;
+  --gap: 6px;
+  --popup-bg: #faf8f3;
+  --danger: #b8322f;
+}
