@@ -1,16 +1,7 @@
---!strict
---[[
-    Persistent per-player data. Stores coins, gems, upgrade tiers, owned
-    passes, and the timestamp of the last daily-reward claim.
-
-    Other server scripts access this through `_G.CoinRush.PlayerData`, which
-    is populated near the bottom of this file.
-
-    DataStores require API access. In Studio: Home -> Game Settings ->
-    Security -> Enable Studio Access to API Services. Without it, every read
-    and write here returns an error and the player just runs with default
-    data for the duration of the session (no save).
-]]
+-- Persistent per-player data: currencies, upgrades, daily reward, owned passes.
+-- In-memory snapshot is the source of truth during a session; we save on
+-- a 60s autosave cadence and on PlayerRemoving. Other services read/write
+-- through the API exposed on _G.PlayerDataService.
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -18,217 +9,175 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
-local PlayerDataUpdated = ReplicatedStorage.Remotes.PlayerDataUpdated
+local DataUpdated = ReplicatedStorage.Remotes.DataUpdated
 
 local store = DataStoreService:GetDataStore(GameConfig.DataStoreName)
 
-_G.CoinRush = _G.CoinRush or {}
-
-type Data = {
-	Coins: number,
-	Gems: number,
-	Upgrades: { [string]: number },
-	Passes: { [string]: boolean },
-	LastDailyClaim: number,
+local DEFAULTS = {
+	Coins = 0,
+	Gems = 0,
+	Upgrades = { Speed = 0, Jump = 0, Multiplier = 0, Magnet = 0 },
+	OwnedPasses = {},
+	LastDailyClaim = 0,
+	TotalCoinsCollected = 0,
 }
 
-local cache: { [Player]: Data } = {}
-local dirty: { [Player]: boolean } = {}
-local updatedBindable = Instance.new("BindableEvent")
+local cache: { [number]: any } = {}
+local PlayerDataService = {}
 
-local function defaultData(): Data
-	local upgrades = {}
-	for name in pairs(GameConfig.Upgrades) do
-		upgrades[name] = 0
-	end
-	local passes = {}
-	for name in pairs(GameConfig.GamePasses) do
-		passes[name] = false
-	end
-	return {
-		Coins = 0,
-		Gems = 0,
-		Upgrades = upgrades,
-		Passes = passes,
-		LastDailyClaim = 0,
-	}
+local function deepCopy(t)
+	if type(t) ~= "table" then return t end
+	local copy = {}
+	for k, v in t do copy[k] = deepCopy(v) end
+	return copy
 end
 
-local function mergeDefaults(loaded: any): Data
-	-- Defensive: an older save may be missing keys we just added.
-	local d = defaultData()
-	if type(loaded) ~= "table" then return d end
-	if type(loaded.Coins) == "number" then d.Coins = loaded.Coins end
-	if type(loaded.Gems) == "number" then d.Gems = loaded.Gems end
-	if type(loaded.LastDailyClaim) == "number" then d.LastDailyClaim = loaded.LastDailyClaim end
-	if type(loaded.Upgrades) == "table" then
-		for name, value in pairs(loaded.Upgrades) do
-			if type(value) == "number" and d.Upgrades[name] ~= nil then
-				d.Upgrades[name] = value
+local function mergeDefaults(data)
+	for key, default in DEFAULTS do
+		if data[key] == nil then
+			data[key] = deepCopy(default)
+		elseif type(default) == "table" and type(data[key]) == "table" then
+			for k, v in default do
+				if data[key][k] == nil then data[key][k] = deepCopy(v) end
 			end
 		end
 	end
-	if type(loaded.Passes) == "table" then
-		for name, value in pairs(loaded.Passes) do
-			if type(value) == "boolean" and d.Passes[name] ~= nil then
-				d.Passes[name] = value
-			end
-		end
+	return data
+end
+
+local function load(player: Player)
+	local key = "u_" .. player.UserId
+	local ok, result = pcall(function() return store:GetAsync(key) end)
+	local data = (ok and type(result) == "table") and result or deepCopy(DEFAULTS)
+	if not ok then
+		warn(("[PlayerData] load failed for %s: %s"):format(player.Name, tostring(result)))
 	end
-	return d
+	mergeDefaults(data)
+	cache[player.UserId] = data
+	return data
 end
 
-local function key(player: Player): string
-	return "Player_" .. tostring(player.UserId)
-end
-
-local function pushToClient(player: Player)
-	local data = cache[player]
-	if data then
-		PlayerDataUpdated:FireClient(player, data)
-		updatedBindable:Fire(player, data)
-	end
-end
-
-local function markDirty(player: Player)
-	dirty[player] = true
-end
-
-local function loadPlayer(player: Player)
-	local loaded
+local function save(player: Player)
+	local data = cache[player.UserId]
+	if not data then return end
+	local key = "u_" .. player.UserId
 	local ok, err = pcall(function()
-		loaded = store:GetAsync(key(player))
+		store:UpdateAsync(key, function() return data end)
 	end)
 	if not ok then
-		warn(("[PlayerDataService] GetAsync failed for %s: %s"):format(player.Name, tostring(err)))
+		warn(("[PlayerData] save failed for %s: %s"):format(player.Name, tostring(err)))
 	end
-	cache[player] = mergeDefaults(loaded)
-	dirty[player] = false
-	pushToClient(player)
-	-- Re-push a couple times in case the client's PlayerDataUpdated listener
-	-- wasn't connected yet when we fired the first time. RemoteEvents drop
-	-- on the receiving side if there's no listener; this is cheap insurance.
-	task.delay(1, function()
-		if cache[player] then pushToClient(player) end
-	end)
-	task.delay(4, function()
-		if cache[player] then pushToClient(player) end
-	end)
 end
 
-local function saveNow(player: Player): boolean
-	local data = cache[player]
-	if not data then return false end
-	if not dirty[player] then return true end
-	local ok, err = pcall(function()
-		store:SetAsync(key(player), data)
-	end)
-	if not ok then
-		warn(("[PlayerDataService] SetAsync failed for %s: %s"):format(player.Name, tostring(err)))
-		return false
+function PlayerDataService.Get(player: Player)
+	return cache[player.UserId]
+end
+
+function PlayerDataService.Push(player: Player)
+	local data = cache[player.UserId]
+	if not data then return end
+	DataUpdated:FireClient(player, data)
+end
+
+function PlayerDataService.AddCoins(player: Player, amount: number)
+	local data = cache[player.UserId]
+	if not data then return end
+	data.Coins += amount
+	if amount > 0 then data.TotalCoinsCollected += amount end
+	local leaderstats = player:FindFirstChild("leaderstats")
+	if leaderstats then
+		local stat = leaderstats:FindFirstChild("Coins")
+		if stat then stat.Value = data.Coins end
 	end
-	dirty[player] = false
+	PlayerDataService.Push(player)
+end
+
+function PlayerDataService.AddGems(player: Player, amount: number)
+	local data = cache[player.UserId]
+	if not data then return end
+	data.Gems += amount
+	local leaderstats = player:FindFirstChild("leaderstats")
+	if leaderstats then
+		local stat = leaderstats:FindFirstChild("Gems")
+		if stat then stat.Value = data.Gems end
+	end
+	PlayerDataService.Push(player)
+end
+
+function PlayerDataService.SpendCoins(player: Player, amount: number): boolean
+	local data = cache[player.UserId]
+	if not data or data.Coins < amount then return false end
+	data.Coins -= amount
+	local leaderstats = player:FindFirstChild("leaderstats")
+	if leaderstats then
+		local stat = leaderstats:FindFirstChild("Coins")
+		if stat then stat.Value = data.Coins end
+	end
+	PlayerDataService.Push(player)
 	return true
 end
 
--- Public API ---------------------------------------------------------------
-
-local PlayerData = {}
-
-function PlayerData.Get(player: Player): Data?
-	return cache[player]
+function PlayerDataService.SpendGems(player: Player, amount: number): boolean
+	local data = cache[player.UserId]
+	if not data or data.Gems < amount then return false end
+	data.Gems -= amount
+	local leaderstats = player:FindFirstChild("leaderstats")
+	if leaderstats then
+		local stat = leaderstats:FindFirstChild("Gems")
+		if stat then stat.Value = data.Gems end
+	end
+	PlayerDataService.Push(player)
+	return true
 end
 
-function PlayerData.Increment(player: Player, field: "Coins" | "Gems", delta: number)
-	local data = cache[player]
+function PlayerDataService.SetUpgradeTier(player: Player, upgradeName: string, tier: number)
+	local data = cache[player.UserId]
 	if not data then return end
-	data[field] = math.max(0, data[field] + delta)
-	markDirty(player)
-	pushToClient(player)
+	data.Upgrades[upgradeName] = tier
+	PlayerDataService.Push(player)
 end
 
-function PlayerData.SetUpgradeTier(player: Player, name: string, tier: number)
-	local data = cache[player]
+function PlayerDataService.MarkPassOwned(player: Player, passKey: string)
+	local data = cache[player.UserId]
 	if not data then return end
-	if data.Upgrades[name] == nil then return end
-	data.Upgrades[name] = tier
-	markDirty(player)
-	pushToClient(player)
+	data.OwnedPasses[passKey] = true
+	PlayerDataService.Push(player)
 end
 
-function PlayerData.SetPassOwned(player: Player, name: string, owned: boolean)
-	local data = cache[player]
+function PlayerDataService.SetLastDailyClaim(player: Player, timestamp: number)
+	local data = cache[player.UserId]
 	if not data then return end
-	if data.Passes[name] == nil then return end
-	if data.Passes[name] == owned then return end
-	data.Passes[name] = owned
-	markDirty(player)
-	pushToClient(player)
+	data.LastDailyClaim = timestamp
+	PlayerDataService.Push(player)
 end
 
-function PlayerData.MarkDailyClaim(player: Player)
-	local data = cache[player]
-	if not data then return end
-	data.LastDailyClaim = os.time()
-	markDirty(player)
-	pushToClient(player)
-end
+Players.PlayerAdded:Connect(function(player)
+	load(player)
+	PlayerDataService.Push(player)
+end)
 
-function PlayerData.Save(player: Player): boolean
-	return saveNow(player)
-end
-
-function PlayerData.PushToClient(player: Player)
-	pushToClient(player)
-end
-
-PlayerData.Updated = updatedBindable.Event
-
-_G.CoinRush.PlayerData = PlayerData
-
--- Lifecycle ----------------------------------------------------------------
-
-Players.PlayerAdded:Connect(loadPlayer)
 for _, player in Players:GetPlayers() do
-	task.spawn(loadPlayer, player)
+	task.spawn(function()
+		load(player)
+		PlayerDataService.Push(player)
+	end)
 end
 
 Players.PlayerRemoving:Connect(function(player)
-	saveNow(player)
-	cache[player] = nil
-	dirty[player] = nil
+	save(player)
+	cache[player.UserId] = nil
 end)
 
--- Autosave loop
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do save(player) end
+	if RunService:IsStudio() then task.wait(1) else task.wait(5) end
+end)
+
 task.spawn(function()
 	while true do
 		task.wait(GameConfig.AutosaveSeconds)
-		for player in pairs(cache) do
-			if dirty[player] then
-				saveNow(player)
-			end
-		end
+		for _, player in Players:GetPlayers() do save(player) end
 	end
 end)
 
--- Flush on shutdown. Roblox gives us up to ~30s of BindToClose budget.
-game:BindToClose(function()
-	if RunService:IsStudio() then return end
-	local pending = {}
-	for player in pairs(cache) do
-		table.insert(pending, player)
-	end
-	local remaining = #pending
-	if remaining == 0 then return end
-	local finished = Instance.new("BindableEvent")
-	for _, player in pending do
-		task.spawn(function()
-			saveNow(player)
-			remaining -= 1
-			if remaining == 0 then
-				finished:Fire()
-			end
-		end)
-	end
-	finished.Event:Wait()
-end)
+_G.PlayerDataService = PlayerDataService
