@@ -132,7 +132,7 @@ function showUpdate(s) {
     current: [`Up to date`, "Check now"],
     available: [`Version ${s.available} is ready`, "Install and restart"],
     downloading: [`Downloading ${Math.round((s.progress || 0) * 100)}%`, "Installing"],
-    error: [`Couldn't check: ${s.error}`, "Try again"],
+    error: [/release JSON/.test(s.error || "") ? "No release published yet" : `Couldn't check: ${s.error}`, "Check now"],
   }[s.state] || ["", "Check now"];
   [upText.textContent, upBtn.textContent] = text;
 }

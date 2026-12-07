@@ -224,15 +224,21 @@ fn hide_popup(app: AppHandle) {
     }
 }
 
+/// Must not run inside a synchronous command: creating a webview there
+/// deadlocks WebView2 on Windows and leaves a blank white window.
 #[tauri::command]
-fn open_settings(app: AppHandle) {
+async fn open_settings(app: AppHandle) {
+    open_settings_window(&app);
+}
+
+fn open_settings_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("settings") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
         return;
     }
-    let _ = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::App("settings.html".into()))
+    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
         .title("Halo Bar Settings")
         .inner_size(760.0, 640.0)
         .min_inner_size(560.0, 480.0)
@@ -335,7 +341,7 @@ fn main() {
                 .tooltip("Halo Bar")
                 .menu(&menu)
                 .on_menu_event(|app, e| match e.id.as_ref() {
-                    "settings" => open_settings(app.clone()),
+                    "settings" => open_settings_window(app),
                     "reload" => {
                         if let Some(b) = app.get_webview_window("bar") {
                             let _ = b.eval("location.reload()");
