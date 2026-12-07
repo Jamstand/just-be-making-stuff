@@ -56,6 +56,8 @@ fn apply_layout(app: &AppHandle, cfg: &Config) {
     let logical = cfg.height + if cfg.floating { cfg.margin * 2 } else { 0 };
     let thickness = (logical as f64 * scale).round() as i32;
     let hwnd = hwnd_of(&bar);
+    // Release the stock taskbar's space before claiming the edge.
+    win::set_taskbar_hidden(cfg.hide_windows_taskbar);
 
     let rect = if cfg.reserve_space {
         win::appbar_set(hwnd, top, thickness)
@@ -66,7 +68,6 @@ fn apply_layout(app: &AppHandle, cfg: &Config) {
     };
     let _ = bar.set_size(PhysicalSize::new(rect.w as u32, rect.h as u32));
     let _ = bar.set_position(PhysicalPosition::new(rect.x, rect.y));
-    win::set_taskbar_hidden(cfg.hide_windows_taskbar);
 }
 
 pub(crate) fn teardown(app: &AppHandle) {
@@ -328,6 +329,17 @@ fn main() {
                 .build()?;
 
             apply_layout(&handle, &cfg);
+            // Explorer takes a moment to give up the taskbar's work area;
+            // place the bar again once it has.
+            {
+                let h = handle.clone();
+                let cfg = cfg.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(1500));
+                    let h2 = h.clone();
+                    let _ = h.run_on_main_thread(move || apply_layout(&h2, &cfg));
+                });
+            }
 
             // Tray icon: the way back to settings if the bar is misplaced.
             let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;

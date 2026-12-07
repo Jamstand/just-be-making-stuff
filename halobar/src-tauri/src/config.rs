@@ -49,7 +49,7 @@ impl Default for Config {
     fn default() -> Self {
         let v = |xs: &[&str]| xs.iter().map(|s| s.to_string()).collect();
         Self {
-            position: "top".into(),
+            position: "bottom".into(),
             floating: true,
             height: 36,
             margin: 8,

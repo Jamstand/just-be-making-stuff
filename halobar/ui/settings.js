@@ -6,7 +6,7 @@ const WIDGETS = {
   memory: "Memory", network: "Network", volume: "Volume", battery: "Battery",
 };
 const DEFAULTS = {
-  position: "top", floating: true, height: 36, margin: 8, hide_windows_taskbar: true,
+  position: "bottom", floating: true, height: 36, margin: 8, hide_windows_taskbar: true,
   reserve_space: true, theme: "glass",
   left: ["start", "workspaces", "apps"], center: ["clock"],
   right: ["media", "cpu", "memory", "network", "volume", "battery"],

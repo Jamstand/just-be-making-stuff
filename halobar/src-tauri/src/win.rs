@@ -54,15 +54,12 @@ pub fn appbar_set(hwnd: isize, top: bool, thickness: i32) -> Rect {
         } else {
             abd.rc.top = abd.rc.bottom - thickness;
         }
-        SHAppBarMessage(ABM_QUERYPOS, &mut abd);
-        // QUERYPOS may move the rect; keep the requested thickness.
-        if top {
-            abd.rc.bottom = abd.rc.top + thickness;
-        } else {
-            abd.rc.top = abd.rc.bottom - thickness;
-        }
-        SHAppBarMessage(ABM_SETPOS, &mut abd);
+        // Don't call ABM_QUERYPOS: it moves the rect inward past space the
+        // stock taskbar still holds while it switches to auto-hide, which
+        // left the bar floating above where the taskbar used to be. Claim
+        // the monitor edge itself.
         let r = abd.rc;
+        SHAppBarMessage(ABM_SETPOS, &mut abd);
         Rect { x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top }
     }
 }
