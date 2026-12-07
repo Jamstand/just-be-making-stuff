@@ -9,7 +9,7 @@
 </head>
 <body class="settings">
   <header>
-    <h1>Halo Bar</h1>
+    <h1><i class="mark" aria-hidden="true"></i>Halo Bar <span id="version"></span></h1>
     <span id="status" role="status"></span>
   </header>
   <main>
@@ -18,23 +18,23 @@
       <label class="row">Position
         <select id="position"><option value="top">Top</option><option value="bottom">Bottom</option></select>
       </label>
-      <label class="row">Floating, with rounded corners <input type="checkbox" id="floating" /></label>
+      <label class="row">Floating <input type="checkbox" id="floating" /></label>
       <label class="row">Height <span><input type="range" id="height" min="24" max="64" /> <output for="height"></output></span></label>
-      <label class="row">Margin around floating bar <span><input type="range" id="margin" min="0" max="24" /> <output for="margin"></output></span></label>
-      <label class="row">Reserve screen space (windows maximize below the bar) <input type="checkbox" id="reserve_space" /></label>
+      <label class="row">Gap around the bar <span><input type="range" id="margin" min="0" max="24" /> <output for="margin"></output></span></label>
+      <label class="row">Keep maximized windows clear of the bar <input type="checkbox" id="reserve_space" /></label>
       <label class="row">Hide the Windows taskbar <input type="checkbox" id="hide_windows_taskbar" /></label>
     </section>
 
     <section>
       <h2>Theme</h2>
       <label class="row">Theme <select id="theme-select"></select></label>
-      <p class="hint">Themes are CSS files. Put your own in the <code>themes</code> folder and pick it here; edits to <code>config.json</code> in the same folder are picked up live.</p>
+      <p class="hint">A theme is a CSS file. Add your own to the <code>themes</code> folder and it appears in this list. Edits to <code>config.json</code> apply as you save them.</p>
       <button id="open-folder" class="btn">Open settings folder</button>
     </section>
 
     <section class="wide">
       <h2>Widgets</h2>
-      <p class="hint">Drag widgets between zones. Drop one in “Available” to remove it from the bar.</p>
+      <p class="hint">Drag widgets between zones. Drop one in Available to take it off the bar.</p>
       <div class="zones">
         <div><h3>Left</h3><ul class="dropzone" data-zone="left"></ul></div>
         <div><h3>Center</h3><ul class="dropzone" data-zone="center"></ul></div>
@@ -52,8 +52,14 @@
 
     <section>
       <h2>Open apps</h2>
-      <label class="row">Icons only, no titles <input type="checkbox" id="apps_icons_only" /></label>
+      <label class="row">Icons only <input type="checkbox" id="apps_icons_only" /></label>
       <p class="hint">Click an app to focus it, click the active app to minimize it, middle-click to close it.</p>
+    </section>
+    <section>
+      <h2>Updates</h2>
+      <div class="row"><span id="update-text">Checks every 6 hours</span>
+        <button id="update-btn" class="btn">Check now</button></div>
+      <p class="hint" id="update-notes" hidden></p>
     </section>
   </main>
   <footer>

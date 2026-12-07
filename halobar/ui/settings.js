@@ -117,3 +117,29 @@ function fillAll() { fillFields(); fillThemes(); fillZones(); }
 listen("config", async (e) => { cfg = e.payload; fillAll(); await applyTheme(cfg); });
 fillAll();
 applyTheme(cfg);
+
+// Updates.
+const upText = $("update-text"), upBtn = $("update-btn"), upNotes = $("update-notes");
+function showUpdate(s) {
+  $("version").textContent = s.current;
+  upBtn.disabled = s.state === "checking" || s.state === "downloading";
+  upBtn.classList.toggle("primary", s.state === "available");
+  upNotes.hidden = !(s.state === "available" && s.notes);
+  upNotes.textContent = s.notes || "";
+  const text = {
+    idle: ["Checks every 6 hours", "Check now"],
+    checking: ["Checking", "Check now"],
+    current: [`Up to date`, "Check now"],
+    available: [`Version ${s.available} is ready`, "Install and restart"],
+    downloading: [`Downloading ${Math.round((s.progress || 0) * 100)}%`, "Installing"],
+    error: [`Couldn't check: ${s.error}`, "Try again"],
+  }[s.state] || ["", "Check now"];
+  [upText.textContent, upBtn.textContent] = text;
+}
+upBtn.addEventListener("click", async () => {
+  const s = await invoke("update_status");
+  if (s.state === "available") invoke("install_update").catch((e) => (upText.textContent = String(e)));
+  else showUpdate(await invoke("check_update"));
+});
+listen("update-status", (e) => showUpdate(e.payload));
+showUpdate(await invoke("update_status"));

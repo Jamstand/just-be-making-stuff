@@ -29,14 +29,14 @@ function popupAt(el, kind, width, height) {
 
 const widgets = {
   start(el) {
-    el.append(h("button", { class: "pill", title: "Start", html: icons.start, onclick: () => invoke("press_start") }));
+    el.append(h("button", { class: "item icon", title: "Start", "aria-label": "Start", html: icons.start, onclick: () => invoke("press_start") }));
   },
 
   workspaces(el) {
     let sig = "";
     every(1000, async () => {
       const d = await invoke("desktops").catch(() => null);
-      el.classList.toggle("hidden", !d || d.count < 1);
+      el.classList.toggle("hidden", !d || d.count < 2);
       if (!d) return;
       const s = JSON.stringify(d);
       if (s === sig) return;
@@ -44,7 +44,7 @@ const widgets = {
       el.replaceChildren(
         ...d.names.map((name, i) =>
           h("button", {
-            class: "pill" + (i === d.current ? " active" : ""),
+            class: "item" + (i === d.current ? " on" : ""),
             title: name || `Desktop ${i + 1}`,
             onclick: () => invoke("switch_desktop", { index: i }),
           }, String(i + 1))
@@ -64,15 +64,15 @@ const widgets = {
         let b = buttons.get(w.hwnd);
         if (!b) {
           b = h("button", {
-            class: "pill",
+            class: "item",
             onclick: () => invoke("focus_window", { hwnd: w.hwnd }),
             onauxclick: (e) => e.button === 1 && invoke("close_window", { hwnd: w.hwnd }),
           }, w.icon ? h("img", { src: w.icon, alt: "" }) : h("i", { class: "noicon" }), h("span"));
           buttons.set(w.hwnd, b);
         }
         b.querySelector("span").textContent = w.title;
-        b.title = `${w.title}\n${w.exe} · middle-click to close`;
-        b.classList.toggle("active", w.active);
+        b.title = `${w.title}\nMiddle-click to close`;
+        b.classList.toggle("on", w.active);
         b.classList.toggle("minimized", w.minimized);
         if (el.children[i] !== b) el.insertBefore(b, el.children[i] || null);
       });
@@ -81,7 +81,7 @@ const widgets = {
   },
 
   clock(el) {
-    const btn = h("button", { class: "pill", onclick: () => popupAt(btn, "calendar", 300, 330) });
+    const btn = h("button", { class: "item", onclick: () => popupAt(btn, "calendar", 288, 290) });
     el.append(btn);
     const c = cfg.clock;
     every(1000, () => {
@@ -91,7 +91,7 @@ const widgets = {
         second: c.show_seconds ? "2-digit" : undefined, hour12: !c.hour24,
       });
       const date = now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
-      btn.innerHTML = c.show_date ? `<span class="muted">${date}</span> ${time}` : time;
+      btn.replaceChildren(...(c.show_date ? [h("span", { class: "date" }, date)] : []), time);
       btn.title = now.toLocaleDateString([], { dateStyle: "full" });
     });
   },
@@ -105,65 +105,59 @@ const widgets = {
       const s = JSON.stringify(m);
       if (s === sig) return;
       sig = s;
-      const label = m.artist ? `${m.title} — ${m.artist}` : m.title;
       const act = (action) => () => invoke("media_action", { action });
+      const title = h("span", { class: "title", title: m.artist ? `${m.title} · ${m.artist}` : m.title },
+        h("b", {}, m.title), m.artist ? ` · ${m.artist}` : "");
       el.replaceChildren(
-        h("button", { class: "pill ctrl", title: "Previous", html: icons.prev, onclick: act("prev") }),
-        h("button", { class: "pill ctrl", title: m.playing ? "Pause" : "Play", html: m.playing ? icons.pause : icons.play, onclick: act("toggle") }),
-        h("button", { class: "pill ctrl", title: "Next", html: icons.next, onclick: act("next") }),
-        h("div", { class: "pill title", title: `${label}\n${m.source}`, html: icons.note }, h("span", {}, label)),
+        h("button", { class: "item icon", title: "Previous", "aria-label": "Previous", html: icons.prev, onclick: act("prev") }),
+        h("button", { class: "item icon", title: m.playing ? "Pause" : "Play", "aria-label": m.playing ? "Pause" : "Play", html: m.playing ? icons.pause : icons.play, onclick: act("toggle") }),
+        h("button", { class: "item icon", title: "Next", "aria-label": "Next", html: icons.next, onclick: act("next") }),
+        title,
       );
     });
   },
 
   cpu(el) {
-    const pill = h("div", { class: "pill", title: "CPU" });
-    el.append(pill);
-    subscribe("stats", (s) => {
-      if (!s) return;
-      const v = Math.round(s.cpu);
-      pill.innerHTML = `${icons.cpu}<span class="meter${v > 85 ? " hot" : ""}"><i style="width:${v}%"></i></span>${v}%`;
-    });
+    const r = h("div", { class: "readout", title: "CPU" });
+    el.append(r);
+    subscribe("stats", (s) => { if (s) r.innerHTML = `${icons.cpu}${Math.round(s.cpu)}%`; });
   },
 
   memory(el) {
-    const pill = h("div", { class: "pill" });
-    el.append(pill);
+    const r = h("div", { class: "readout" });
+    el.append(r);
     subscribe("stats", (s) => {
       if (!s || !s.mem_total) return;
-      const v = Math.round((100 * s.mem_used) / s.mem_total);
-      pill.innerHTML = `${icons.memory}<span class="meter${v > 90 ? " hot" : ""}"><i style="width:${v}%"></i></span>${v}%`;
-      pill.title = `Memory: ${fmtBytes(s.mem_used)} of ${fmtBytes(s.mem_total)}`;
+      r.innerHTML = `${icons.memory}${Math.round((100 * s.mem_used) / s.mem_total)}%`;
+      r.title = `Memory: ${fmtBytes(s.mem_used)} of ${fmtBytes(s.mem_total)}`;
     });
   },
 
   network(el) {
-    const pill = h("div", { class: "pill" });
-    el.append(pill);
+    const r = h("div", { class: "readout" });
+    el.append(r);
     subscribe("stats", (s) => {
       if (!s) return;
-      pill.innerHTML = s.net_connected
-        ? `${icons.wifi}<span class="muted">${icons.down}</span>${fmtBytes(s.net_down)}/s`
-        : `${icons.offline}<span class="muted">Offline</span>`;
-      pill.title = `Down ${fmtBytes(s.net_down)}/s · Up ${fmtBytes(s.net_up)}/s`;
+      r.innerHTML = s.net_connected ? `${icons.wifi}${fmtBytes(s.net_down)}/s` : `${icons.offline}Offline`;
+      r.title = `Down ${fmtBytes(s.net_down)}/s · Up ${fmtBytes(s.net_up)}/s`;
     });
   },
 
   battery(el) {
-    const pill = h("div", { class: "pill" });
-    el.append(pill);
+    const r = h("div", { class: "readout" });
+    el.append(r);
     subscribe("stats", (s) => {
       const b = s && s.battery;
       el.classList.toggle("hidden", !b);
       if (!b) return;
-      pill.classList.toggle("low", b.percent <= 15 && !b.charging);
-      pill.innerHTML = `${icons.battery(b.percent, b.charging)}${b.percent}%`;
-      pill.title = b.charging ? "Charging" : "On battery";
+      r.classList.toggle("low", b.percent <= 15 && !b.charging);
+      r.innerHTML = `${icons.battery(b.percent, b.charging)}${b.percent}%`;
+      r.title = b.charging ? "Charging" : "On battery";
     });
   },
 
   volume(el) {
-    const btn = h("button", { class: "pill", onclick: () => popupAt(btn, "volume", 280, 96) });
+    const btn = h("button", { class: "item", onclick: () => popupAt(btn, "volume", 280, 66) });
     el.append(btn);
     let level = 0;
     const render = (v) => {
@@ -172,7 +166,7 @@ const widgets = {
       level = v.level;
       const pct = Math.round(v.level * 100);
       btn.innerHTML = `${v.muted || pct === 0 ? icons.mute : pct < 40 ? icons.volLow : icons.vol}${pct}%`;
-      btn.title = `Volume ${pct}%${v.muted ? " (muted)" : ""} · scroll to change`;
+      btn.title = `Volume ${pct}%${v.muted ? ", muted" : ""}. Scroll to change`;
     };
     subscribe("volume", render);
     btn.addEventListener("wheel", async (e) => {

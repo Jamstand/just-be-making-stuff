@@ -20,15 +20,14 @@ function calendar() {
     const days = [...Array(42)].map((_, i) => {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       const cls = ["day", d.getMonth() !== m && "other", d.toDateString() === today.toDateString() && "today"];
-      return h("div", { class: cls.filter(Boolean).join(" ") }, String(d.getDate()));
+      return h("div", { class: cls.filter(Boolean).join(" ") }, h("span", {}, String(d.getDate())));
     });
     const nav = (delta) => () => { view = new Date(y, m + delta, 1); draw(); };
     card.replaceChildren(
-      h("div", { class: "cal-today" }, today.toLocaleDateString([], { dateStyle: "full" })),
       h("div", { class: "cal-head" },
-        h("button", { class: "pill", title: "Previous month", html: icons.chevL, onclick: nav(-1) }),
+        h("button", { class: "item icon", title: "Previous month", html: icons.chevL, onclick: nav(-1) }),
         h("strong", {}, view.toLocaleDateString([], { month: "long", year: "numeric" })),
-        h("button", { class: "pill", title: "Next month", html: icons.chevR, onclick: nav(1) })),
+        h("button", { class: "item icon", title: "Next month", html: icons.chevR, onclick: nav(1) })),
       h("div", { class: "cal-grid" }, dows, days),
     );
   };
@@ -38,9 +37,12 @@ function calendar() {
 async function volume() {
   const v = (await invoke("volume")) || { level: 0, muted: false };
   const pct = h("span", { class: "pct" }, `${Math.round(v.level * 100)}%`);
-  const mute = h("button", { class: "pill", title: "Mute", html: v.muted ? icons.mute : icons.vol });
+  const mute = h("button", { class: "item icon", title: "Mute", "aria-label": "Mute", html: v.muted ? icons.mute : icons.vol });
   const slider = h("input", { type: "range", min: 0, max: 100, value: Math.round(v.level * 100), "aria-label": "Volume" });
+  const fill = () => slider.style.setProperty("--fill", `${slider.value}%`);
+  fill();
   slider.addEventListener("input", () => {
+    fill();
     pct.textContent = `${slider.value}%`;
     invoke("set_volume", { level: slider.value / 100 });
   });

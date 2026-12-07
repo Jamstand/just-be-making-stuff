@@ -3,6 +3,7 @@
 
 mod config;
 mod stats;
+mod updater;
 #[cfg(windows)]
 mod win;
 #[cfg(not(windows))]
@@ -15,6 +16,7 @@ use std::time::Duration;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
+    Wry,
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, RunEvent, State,
     WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
@@ -28,7 +30,7 @@ const BUILTIN_THEMES: &[(&str, &str)] = &[
     ("glass", include_str!("../../ui/themes/glass.css")),
     ("midnight", include_str!("../../ui/themes/midnight.css")),
     ("paper", include_str!("../../ui/themes/paper.css")),
-    ("neon", include_str!("../../ui/themes/neon.css")),
+    ("slate", include_str!("../../ui/themes/slate.css")),
 ];
 
 // ------------------------------------------------------------- layout
@@ -67,7 +69,7 @@ fn apply_layout(app: &AppHandle, cfg: &Config) {
     win::set_taskbar_hidden(cfg.hide_windows_taskbar);
 }
 
-fn teardown(app: &AppHandle) {
+pub(crate) fn teardown(app: &AppHandle) {
     if let Some(bar) = app.get_webview_window("bar") {
         win::appbar_remove(hwnd_of(&bar));
     }
@@ -238,6 +240,33 @@ fn open_settings(app: AppHandle) {
         .build();
 }
 
+/// The tray item that offers an update (hidden text until one exists).
+struct UpdateMenuItem(MenuItem<Wry>);
+
+pub(crate) fn set_update_menu(app: &AppHandle, version: Option<&str>) {
+    if let Some(item) = app.try_state::<UpdateMenuItem>() {
+        let _ = match version {
+            Some(v) => item.0.set_text(format!("Install update {v}")),
+            None => item.0.set_text("Check for updates"),
+        };
+    }
+}
+
+#[tauri::command]
+fn update_status(app: AppHandle) -> updater::Status {
+    updater::status(&app)
+}
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> updater::Status {
+    updater::check(app).await
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    updater::install(app).await
+}
+
 #[tauri::command]
 fn quit(app: AppHandle) {
     teardown(&app);
@@ -256,12 +285,14 @@ fn main() {
 
     let cfg = config::load();
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::UpdateState::default())
         .manage(AppState { config: Mutex::new(cfg.clone()), stats: stats::Stats::new() })
         .invoke_handler(tauri::generate_handler![
             get_config, save_config, list_themes, get_theme_css, open_data_folder,
             windows, focus_window, close_window, stats, volume, set_volume, media,
             media_action, desktops, switch_desktop, press_start, show_popup, hide_popup,
-            open_settings, quit
+            open_settings, quit, update_status, check_update, install_update
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -296,7 +327,9 @@ fn main() {
             let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
             let reload = MenuItem::with_id(app, "reload", "Reload bar", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "Quit Halo Bar", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&settings, &reload, &quit_i])?;
+            let update_i = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
+            app.manage(UpdateMenuItem(update_i.clone()));
+            let menu = Menu::with_items(app, &[&settings, &update_i, &reload, &quit_i])?;
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().cloned().expect("bundle icon"))
                 .tooltip("Halo Bar")
@@ -310,10 +343,23 @@ fn main() {
                         let cfg = app.state::<AppState>().config.lock().clone();
                         apply_layout(app, &cfg);
                     }
+                    "update" => {
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let pending = updater::status(&app).state == "available";
+                            if pending {
+                                let _ = updater::install(app).await;
+                            } else {
+                                updater::check(app).await;
+                            }
+                        });
+                    }
                     "quit" => quit(app.clone()),
                     _ => {}
                 })
                 .build(app)?;
+
+            updater::start_background_checks(handle.clone());
 
             // Hot-reload config.json edited by hand, and keep explorer's
             // taskbar hidden when it tries to come back.

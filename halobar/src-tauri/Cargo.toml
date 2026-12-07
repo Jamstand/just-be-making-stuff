@@ -1,6 +1,6 @@
 [package]
 name = "halobar"
-version = "0.1.0"
+version = "0.2.0"
 description = "A themeable custom taskbar for Windows"
 edition = "2021"
 
@@ -16,6 +16,7 @@ base64 = "0.22"
 png = "0.17"
 dirs = "5"
 parking_lot = "0.12"
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "system-proxy", "zip"] }
 
 [target.'cfg(windows)'.dependencies]
 winvd = "=0.0.48"

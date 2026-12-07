@@ -1,19 +1,18 @@
-/* Halo Bar theme: Midnight — flat, solid, quiet. */
+/* Halo Bar theme: Midnight. Solid near-black with an amber lamp. */
 :root {
-  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-size: 12.5px;
-  --bar-bg: #0e0f14;
-  --bar-fg: #d7dbe4;
-  --bar-muted: #6f7686;
-  --bar-accent: #e0b25c;
-  --bar-border: #1d1f28;
-  --bar-radius: 8px;
-  --bar-shadow: none;
-  --pill-bg: transparent;
-  --pill-hover: #1b1d26;
-  --pill-active: #22242e;
-  --pill-radius: 5px;
-  --gap: 2px;
-  --popup-bg: #12131a;
-  --danger: #e5676f;
+  --bg: #111113;
+  --surface: #1a1a1d;
+  --surface-2: #222226;
+  --line: rgba(232, 232, 236, 0.07);
+  --fg: #e6e6ea;
+  --fg-2: #a6a6ad;
+  --fg-3: #6e6e76;
+  --accent: #e0b25c;
+  --on-accent: #17130a;
+  --danger: #df7a7f;
+  --popup-bg: #151517;
+  --shadow: none;
+  --radius: 8px;
+  --radius-ctl: 4px;
 }

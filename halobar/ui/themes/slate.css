@@ -1,0 +1,17 @@
+/* Halo Bar theme: Slate. Cool blue-grey with a teal indicator. */
+:root {
+  --bg: rgba(26, 30, 35, 0.90);
+  --surface: rgba(220, 232, 244, 0.06);
+  --surface-2: rgba(220, 232, 244, 0.10);
+  --line: rgba(220, 232, 244, 0.08);
+  --fg: #e4e9ef;
+  --fg-2: #a9b2bd;
+  --fg-3: #738090;
+  --accent: #5fc9b8;
+  --on-accent: #0c1714;
+  --danger: #e5858b;
+  --popup-bg: #1b1f24;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.30);
+  --radius: 10px;
+  --radius-ctl: 6px;
+}

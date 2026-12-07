@@ -23,7 +23,8 @@ jobs:
         with:
           workspaces: halobar/src-tauri
       - run: npm ci
-      - run: npx tauri build
+      # Plain CI builds are unsigned; signed updater files come from the release workflow.
+      - run: npx tauri build -c src-tauri/tauri.ci.conf.json
       - uses: actions/upload-artifact@v4
         with:
           name: halobar-windows
