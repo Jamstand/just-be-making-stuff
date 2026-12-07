@@ -1,0 +1,17 @@
+/* Halo Bar theme: Paper. Warm light grey with a rust indicator. */
+:root {
+  --bg: rgba(246, 244, 240, 0.94);
+  --surface: rgba(40, 36, 30, 0.05);
+  --surface-2: rgba(40, 36, 30, 0.09);
+  --line: rgba(40, 36, 30, 0.10);
+  --fg: #26231f;
+  --fg-2: #57524b;
+  --fg-3: #8b857c;
+  --accent: #a4472a;
+  --on-accent: #ffffff;
+  --danger: #b03a35;
+  --popup-bg: #f8f6f2;
+  --shadow: 0 4px 16px rgba(40, 30, 10, 0.12);
+  --radius: 12px;
+  --radius-ctl: 8px;
+}

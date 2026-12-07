@@ -1,0 +1,20 @@
+/* Halo Bar theme: Glass. Translucent graphite with a pale blue indicator.
+   A theme is any CSS: set these variables, and add rules if you want more,
+   such as `.w-clock .item { font-size: 14px }`. Copy this file into
+   %APPDATA%\HaloBar\themes\ under a new name to make your own. */
+:root {
+  --bg: rgba(28, 29, 33, 0.82);
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-2: rgba(255, 255, 255, 0.10);
+  --line: rgba(236, 237, 240, 0.08);
+  --fg: #ecedf0;
+  --fg-2: #b2b4bb;
+  --fg-3: #7c7e86;
+  --accent: #9cc2ff;
+  --on-accent: #101114;
+  --danger: #e8828a;
+  --popup-bg: #1c1d21;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  --radius: 12px;
+  --radius-ctl: 8px;
+}

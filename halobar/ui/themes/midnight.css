@@ -1,0 +1,18 @@
+/* Halo Bar theme: Midnight. Solid near-black with an amber lamp. */
+:root {
+  --font-size: 12.5px;
+  --bg: #111113;
+  --surface: #1a1a1d;
+  --surface-2: #222226;
+  --line: rgba(232, 232, 236, 0.07);
+  --fg: #e6e6ea;
+  --fg-2: #a6a6ad;
+  --fg-3: #6e6e76;
+  --accent: #e0b25c;
+  --on-accent: #17130a;
+  --danger: #df7a7f;
+  --popup-bg: #151517;
+  --shadow: none;
+  --radius: 8px;
+  --radius-ctl: 4px;
+}

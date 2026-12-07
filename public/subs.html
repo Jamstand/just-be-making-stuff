@@ -1,0 +1,1449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1020" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Subs" />
+<link rel="manifest" href="subs.webmanifest" />
+<link rel="apple-touch-icon" href="subs-icon.svg" />
+<link rel="icon" type="image/svg+xml" href="subs-icon.svg" />
+<title>Subs — Subscription Tracker</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --bg-elev: #131a32;
+    --bg-elev-2: #1b2447;
+    --text: #e7ecff;
+    --text-dim: #97a3c9;
+    --text-faint: #6a78a5;
+    --accent: #7c9cff;
+    --accent-2: #b388ff;
+    --danger: #ff6b85;
+    --good: #5be7a9;
+    --warn: #ffce5b;
+    --line: #232c54;
+    --radius: 14px;
+    --pad: 14px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f7fb;
+      --bg-elev: #ffffff;
+      --bg-elev-2: #eef1fa;
+      --text: #161a2e;
+      --text-dim: #5c668a;
+      --text-faint: #8b94b5;
+      --line: #e2e6f2;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    min-height: 100dvh;
+    padding: calc(var(--safe-top) + 8px) 0 calc(var(--safe-bot) + 120px);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 0 16px; }
+
+  header { padding: 8px 0 18px; }
+  .title { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .title small { color: var(--text-dim); font-weight: 500; margin-left: 6px; font-size: 13px; }
+
+  .totals {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    margin: 10px 0 16px;
+  }
+  .card {
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: var(--pad);
+  }
+  .totals .card { padding: 12px 14px; }
+  .totals .label { color: var(--text-dim); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .totals .amount { font-size: 22px; font-weight: 700; margin-top: 2px; }
+  .totals .sub { color: var(--text-faint); font-size: 12px; margin-top: 2px; }
+
+  .toolbar { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; flex-wrap: wrap; }
+  .toolbar select, .toolbar input {
+    background: var(--bg-elev); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 10px; font: inherit;
+  }
+  .toolbar .grow { flex: 1; min-width: 0; }
+
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .item {
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    display: grid; grid-template-columns: auto 1fr auto; gap: 12px;
+    align-items: center;
+    cursor: pointer;
+    transition: transform .08s ease, background .12s ease;
+  }
+  .item:active { transform: scale(.99); }
+  .badge {
+    width: 40px; height: 40px; border-radius: 12px;
+    display: grid; place-items: center; font-weight: 700; font-size: 16px;
+    color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    flex-shrink: 0;
+  }
+  .row-name { font-weight: 600; }
+  .row-meta { color: var(--text-dim); font-size: 12px; margin-top: 2px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    background: var(--bg-elev-2); color: var(--text-dim); font-size: 11px;
+    border: 1px solid var(--line);
+  }
+  .pill.due-soon { background: rgba(255, 206, 91, .15); color: var(--warn); border-color: rgba(255,206,91,.3); }
+  .pill.due-past { background: rgba(255, 107, 133, .15); color: var(--danger); border-color: rgba(255,107,133,.3); }
+  .row-amount { text-align: right; }
+  .row-amount .a { font-weight: 700; }
+  .row-amount .c { color: var(--text-faint); font-size: 11px; margin-top: 1px; }
+
+  .empty {
+    text-align: center; padding: 60px 20px; color: var(--text-dim);
+    background: var(--bg-elev); border: 1px dashed var(--line); border-radius: var(--radius);
+  }
+  .empty .big { font-size: 40px; margin-bottom: 8px; }
+
+  .fab {
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(var(--safe-bot) + 18px);
+    width: 60px; height: 60px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff; border: 0; font-size: 30px; line-height: 1;
+    box-shadow: 0 10px 30px rgba(124,156,255,.45);
+    cursor: pointer;
+    z-index: 20;
+  }
+  .fab:active { transform: scale(.95); }
+
+  /* sheet/modal */
+  .sheet-back {
+    position: fixed; inset: 0; background: rgba(8,11,28,.55); backdrop-filter: blur(4px);
+    display: none; align-items: flex-end; justify-content: center;
+    z-index: 30;
+  }
+  .sheet-back.open { display: flex; }
+  .sheet {
+    background: var(--bg-elev);
+    width: 100%; max-width: 560px;
+    border-radius: 20px 20px 0 0;
+    padding: 16px 16px calc(var(--safe-bot) + 16px);
+    max-height: 92dvh; overflow-y: auto;
+    border-top: 1px solid var(--line);
+  }
+  .sheet h2 { margin: 4px 0 14px; font-size: 18px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 5px; }
+  .field input, .field select, .field textarea {
+    width: 100%;
+    background: var(--bg-elev-2);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 11px 12px;
+    font: inherit;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent;
+  }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .actions { display: flex; gap: 8px; margin-top: 8px; }
+  .btn {
+    flex: 1; padding: 12px 14px; border-radius: 12px; font: inherit; font-weight: 600;
+    border: 1px solid var(--line); background: var(--bg-elev-2); color: var(--text);
+    cursor: pointer;
+  }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border: 0; }
+  .btn.danger { background: transparent; color: var(--danger); border-color: rgba(255,107,133,.4); }
+  .btn:active { transform: scale(.98); }
+
+  .menu-toggle {
+    background: var(--bg-elev); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; cursor: pointer; font: inherit;
+  }
+  .menu {
+    position: absolute; right: 16px; top: 50px;
+    background: var(--bg-elev); border: 1px solid var(--line);
+    border-radius: 12px; padding: 6px; display: none; z-index: 25;
+    box-shadow: 0 12px 30px rgba(0,0,0,.25);
+    min-width: 180px;
+  }
+  .menu.open { display: block; }
+  .menu button {
+    display: block; width: 100%; text-align: left;
+    background: none; border: 0; color: var(--text);
+    padding: 9px 10px; border-radius: 8px; font: inherit; cursor: pointer;
+  }
+  .menu button:hover { background: var(--bg-elev-2); }
+  .menu-sep { height: 1px; background: var(--line); margin: 5px 4px; }
+
+  .header-row { display: flex; align-items: center; justify-content: space-between; position: relative; }
+
+  .info-text { color: var(--text-dim); font-size: 13px; margin: 0 0 12px; line-height: 1.5; }
+  .info-text code { background: var(--bg-elev-2); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+
+  .review-row {
+    display: grid; grid-template-columns: auto 1fr; gap: 12px;
+    padding: 10px 12px;
+    background: var(--bg-elev-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+  .review-row input[type="checkbox"] { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); }
+  .review-row .cand-name { font-weight: 600; }
+  .review-row .cand-meta { color: var(--text-dim); font-size: 12px; margin-top: 2px; }
+  .review-row .cand-edits {
+    display: grid; grid-template-columns: 1fr 96px; gap: 6px; margin-top: 8px;
+  }
+  .review-row .cand-edits input {
+    background: var(--bg-elev);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 9px;
+    font: inherit;
+    font-size: 13px;
+    width: 100%;
+  }
+  .review-row .pill.update { background: rgba(124,156,255,.15); color: var(--accent); border-color: rgba(124,156,255,.3); margin-left: 6px; }
+  .review-row .pill.ai { background: linear-gradient(135deg, rgba(124,156,255,.2), rgba(179,136,255,.2)); color: var(--accent-2); border-color: rgba(179,136,255,.35); margin-left: 6px; }
+
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+  .toggle-row .toggle-label { flex: 1; }
+  .toggle-row .toggle-label .title-l { font-weight: 600; }
+  .toggle-row .toggle-label .sub-l { color: var(--text-dim); font-size: 12px; margin-top: 2px; }
+  .toggle-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+
+  .paste-area {
+    width: 100%; min-height: 140px;
+    background: var(--bg-elev-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 11px 12px; font: inherit;
+    resize: vertical;
+  }
+  .paste-area:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .paste-preview {
+    margin-top: 10px; padding: 8px;
+    background: var(--bg-elev-2); border: 1px solid var(--line); border-radius: 10px;
+    display: none;
+  }
+  .paste-preview img { max-width: 100%; max-height: 320px; border-radius: 8px; display: block; }
+  .paste-preview .pp-row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px; color: var(--text-dim); }
+  .paste-preview .pp-row button { background: none; border: 0; color: var(--danger); font: inherit; cursor: pointer; padding: 4px 8px; }
+  .paste-mode { display: flex; gap: 6px; margin-bottom: 10px; }
+  .paste-mode .seg {
+    flex: 1; padding: 8px 10px; text-align: center;
+    background: var(--bg-elev-2); border: 1px solid var(--line); border-radius: 8px;
+    cursor: pointer; font-size: 13px; color: var(--text-dim);
+  }
+  .paste-mode .seg.active { background: var(--bg-elev); color: var(--text); border-color: var(--accent); }
+  .image-actions { display: flex; }
+  .image-actions .btn { padding: 10px 12px; font-size: 14px; }
+
+  .spinner {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid var(--text-dim); border-top-color: transparent;
+    border-radius: 50%; animation: spin 0.7s linear infinite;
+    vertical-align: -2px; margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="header-row">
+      <div class="title">Subs <small>your subscriptions</small></div>
+      <button class="menu-toggle" id="menuBtn" aria-label="Menu">⋯</button>
+      <div class="menu" id="menu">
+        <button data-act="import-csv">Import CSV or PDF file</button>
+        <button data-act="paste">Paste text or image</button>
+        <button data-act="photo">Photo of statement</button>
+        <button data-act="sync">Auto-sync (Plaid)</button>
+        <div class="menu-sep"></div>
+        <button data-act="export">Export JSON</button>
+        <button data-act="import">Import JSON</button>
+        <button data-act="sample">Load sample data</button>
+        <button data-act="clear">Clear all</button>
+        <div class="menu-sep"></div>
+        <button data-act="settings">Settings…</button>
+      </div>
+    </div>
+
+    <div class="totals">
+      <div class="card">
+        <div class="label">Per month</div>
+        <div class="amount" id="totMonth">—</div>
+        <div class="sub" id="totMonthSub">across 0 subs</div>
+      </div>
+      <div class="card">
+        <div class="label">Per year</div>
+        <div class="amount" id="totYear">—</div>
+        <div class="sub" id="totYearSub">est. annual</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input class="grow" type="search" id="filter" placeholder="Search name, card, category…" />
+      <select id="sort">
+        <option value="next">Sort: next bill</option>
+        <option value="amount">Sort: amount</option>
+        <option value="name">Sort: name</option>
+        <option value="card">Sort: card</option>
+      </select>
+    </div>
+  </header>
+
+  <div id="list" class="list"></div>
+</div>
+
+<button class="fab" id="addBtn" aria-label="Add subscription">+</button>
+
+<!-- Sheet for add/edit -->
+<div class="sheet-back" id="sheetBack">
+  <form class="sheet" id="form">
+    <h2 id="sheetTitle">New subscription</h2>
+    <input type="hidden" name="id" />
+
+    <div class="field">
+      <label>Name</label>
+      <input name="name" required placeholder="Netflix" autocomplete="off" />
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Amount</label>
+        <input name="amount" type="number" step="0.01" min="0" required inputmode="decimal" placeholder="9.99" />
+      </div>
+      <div class="field">
+        <label>Currency</label>
+        <input name="currency" maxlength="6" placeholder="USD" />
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Cycle</label>
+        <select name="cycle">
+          <option value="weekly">Weekly</option>
+          <option value="monthly" selected>Monthly</option>
+          <option value="quarterly">Quarterly (3 mo)</option>
+          <option value="biannual">Biannual (6 mo)</option>
+          <option value="yearly">Yearly</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Next bill date</label>
+        <input name="nextDate" type="date" required />
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Card (last 4)</label>
+        <input name="cardLast4" maxlength="4" inputmode="numeric" pattern="[0-9]{0,4}" placeholder="1234" />
+      </div>
+      <div class="field">
+        <label>Category</label>
+        <input name="category" placeholder="Streaming" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Notes</label>
+      <textarea name="notes" rows="2" placeholder="Family plan, shared with…"></textarea>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn danger" id="deleteBtn" style="display:none">Delete</button>
+      <button type="button" class="btn" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</div>
+
+<input type="file" id="fileImport" accept="application/json" hidden />
+<input type="file" id="csvImport" accept=".csv,text/csv,application/pdf,.pdf" hidden />
+<input type="file" id="photoImport" accept="image/*" capture="environment" hidden />
+
+<!-- Settings sheet -->
+<div class="sheet-back" id="settingsBack">
+  <div class="sheet">
+    <h2>Settings</h2>
+    <p class="info-text">
+      For Auto-sync, AI detection, and image extraction, you need a backend
+      server you control. Deploy the included <code>render.yaml</code> to
+      Render's free tier, then paste the URL here. CSV import works without
+      a backend.
+    </p>
+    <div class="field">
+      <label>Backend URL</label>
+      <input id="backendUrlInput" type="url" placeholder="https://subs-api.onrender.com" autocomplete="off" />
+    </div>
+
+    <div class="toggle-row">
+      <label class="toggle-label" for="useAiInput">
+        <div class="title-l">Use AI to find missed subscriptions</div>
+        <div class="sub-l">After each CSV import, ask Claude Haiku to catch what the heuristics missed (e.g. obfuscated merchants like PYP*NETFLIX). ~$0.01/import.</div>
+      </label>
+      <input type="checkbox" id="useAiInput" />
+    </div>
+
+    <p class="info-text" id="backendStatus">Backend not configured.</p>
+    <div class="actions">
+      <button type="button" class="btn danger" id="disconnectBtn" style="display:none">Disconnect bank</button>
+      <button type="button" class="btn" id="settingsCloseBtn">Close</button>
+      <button type="button" class="btn primary" id="settingsSaveBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Paste sheet (text or image) -->
+<div class="sheet-back" id="pasteBack">
+  <div class="sheet">
+    <h2>Paste statement</h2>
+    <div class="paste-mode">
+      <div class="seg active" data-mode="text">Text</div>
+      <div class="seg" data-mode="image">Image</div>
+    </div>
+    <p class="info-text" id="pasteHint">
+      Paste rows from your card statement (CSV, tab-separated, or any
+      columnar text with date, description, amount). Tip: long-press in
+      your bank app, select the transactions, copy, then paste here.
+    </p>
+    <textarea class="paste-area" id="pasteArea" placeholder="Paste text or an image here…" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+    <div class="image-actions" id="imageActions" style="display:none; gap:8px; margin-top:6px;">
+      <button type="button" class="btn" id="pasteFromClipboardBtn">Paste image</button>
+      <button type="button" class="btn" id="chooseImageBtn">Choose image</button>
+    </div>
+    <input type="file" id="pasteFilePicker" accept="image/*" hidden />
+    <div class="paste-preview" id="pastePreview">
+      <img id="pasteImg" alt="Pasted image" />
+      <div class="pp-row"><span id="pasteImgInfo">Image ready</span><button type="button" id="pasteImgClear">Remove</button></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="pasteCloseBtn">Cancel</button>
+      <button type="button" class="btn primary" id="pasteGoBtn">Detect</button>
+    </div>
+  </div>
+</div>
+
+<!-- Review sheet (used for both CSV and Plaid imports) -->
+<div class="sheet-back" id="reviewBack">
+  <div class="sheet">
+    <h2 id="reviewTitle">Review detected subscriptions</h2>
+    <p class="info-text" id="reviewInfo">Pick which to add.</p>
+    <div id="reviewList"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="reviewCancelBtn">Cancel</button>
+      <button type="button" class="btn primary" id="reviewAddBtn">Add selected</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const STORE_KEY = 'subs.v1';
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => document.querySelectorAll(sel);
+
+  // ── Data layer ──
+  const load = () => {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+    catch { return []; }
+  };
+  const save = (subs) => localStorage.setItem(STORE_KEY, JSON.stringify(subs));
+  let subs = load();
+
+  // ── Helpers ──
+  const fmtMoney = (amt, cur) => {
+    const c = (cur || 'USD').toUpperCase();
+    try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: c, maximumFractionDigits: 2 }).format(amt); }
+    catch { return `${c} ${amt.toFixed(2)}`; }
+  };
+  const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+  const parseDate = (s) => { const d = new Date(s + 'T00:00:00'); return isNaN(d) ? null : d; };
+  const fmtDate = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() === today().getFullYear() ? undefined : 'numeric' });
+  const daysUntil = (d) => Math.round((d - today()) / 86400000);
+
+  const cycleToMonths = { weekly: 12/52, monthly: 1, quarterly: 3, biannual: 6, yearly: 12 };
+  const monthlyOf = (s) => s.amount / cycleToMonths[s.cycle];
+
+  const rollNext = (s) => {
+    let d = parseDate(s.nextDate); if (!d) return s;
+    const t = today();
+    while (d < t) {
+      if (s.cycle === 'weekly') d.setDate(d.getDate() + 7);
+      else if (s.cycle === 'monthly') d.setMonth(d.getMonth() + 1);
+      else if (s.cycle === 'quarterly') d.setMonth(d.getMonth() + 3);
+      else if (s.cycle === 'biannual') d.setMonth(d.getMonth() + 6);
+      else if (s.cycle === 'yearly') d.setFullYear(d.getFullYear() + 1);
+      else break;
+    }
+    s.nextDate = d.toISOString().slice(0,10);
+    return s;
+  };
+
+  const badgeFor = (name) => {
+    const seed = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
+    const h1 = (seed * 47) % 360;
+    const h2 = (h1 + 60) % 360;
+    return {
+      letter: (name.trim()[0] || '?').toUpperCase(),
+      style: `background: linear-gradient(135deg, hsl(${h1} 80% 60%), hsl(${h2} 80% 55%));`,
+    };
+  };
+
+  // ── Rendering ──
+  const render = () => {
+    const filterStr = $('#filter').value.trim().toLowerCase();
+    const sortBy = $('#sort').value;
+
+    subs.forEach(rollNext);
+    save(subs);
+
+    let view = subs.slice();
+    if (filterStr) {
+      view = view.filter(s =>
+        (s.name || '').toLowerCase().includes(filterStr) ||
+        (s.cardLast4 || '').includes(filterStr) ||
+        (s.category || '').toLowerCase().includes(filterStr)
+      );
+    }
+    view.sort((a, b) => {
+      if (sortBy === 'next') return (parseDate(a.nextDate) || 0) - (parseDate(b.nextDate) || 0);
+      if (sortBy === 'amount') return monthlyOf(b) - monthlyOf(a);
+      if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '');
+      if (sortBy === 'card') return (a.cardLast4 || '').localeCompare(b.cardLast4 || '');
+      return 0;
+    });
+
+    const list = $('#list');
+    if (view.length === 0) {
+      list.innerHTML = subs.length
+        ? `<div class="empty"><div class="big">🔎</div><div>No matches.</div></div>`
+        : `<div class="empty"><div class="big">💳</div><div>No subscriptions yet.<br/>Tap <b>+</b> to add one.</div></div>`;
+    } else {
+      list.innerHTML = view.map(s => {
+        const b = badgeFor(s.name || '?');
+        const d = parseDate(s.nextDate);
+        const dleft = d ? daysUntil(d) : null;
+        let datePill = '';
+        if (d) {
+          let cls = '';
+          let text = fmtDate(d);
+          if (dleft <= 0) { cls = 'due-past'; text = 'Due today'; if (dleft < 0) text = `Overdue ${-dleft}d`; }
+          else if (dleft <= 7) { cls = 'due-soon'; text = `in ${dleft}d`; }
+          datePill = `<span class="pill ${cls}">${text}</span>`;
+        }
+        const cardPill = s.cardLast4 ? `<span class="pill">•••• ${escapeHtml(s.cardLast4)}</span>` : '';
+        const catPill = s.category ? `<span class="pill">${escapeHtml(s.category)}</span>` : '';
+        const cyclePill = `<span class="pill">${s.cycle}</span>`;
+        return `
+          <div class="item" data-id="${s.id}">
+            <div class="badge" style="${b.style}">${b.letter}</div>
+            <div>
+              <div class="row-name">${escapeHtml(s.name)}</div>
+              <div class="row-meta">${datePill}${cyclePill}${cardPill}${catPill}</div>
+            </div>
+            <div class="row-amount">
+              <div class="a">${fmtMoney(s.amount, s.currency)}</div>
+              <div class="c">${fmtMoney(monthlyOf(s), s.currency)}/mo</div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // Totals — bucket by currency
+    const byCur = {};
+    for (const s of subs) {
+      const c = (s.currency || 'USD').toUpperCase();
+      byCur[c] = (byCur[c] || 0) + monthlyOf(s);
+    }
+    const curs = Object.keys(byCur);
+    if (curs.length === 0) {
+      $('#totMonth').textContent = '—';
+      $('#totYear').textContent = '—';
+    } else if (curs.length === 1) {
+      const c = curs[0];
+      $('#totMonth').textContent = fmtMoney(byCur[c], c);
+      $('#totYear').textContent = fmtMoney(byCur[c] * 12, c);
+    } else {
+      $('#totMonth').textContent = curs.map(c => fmtMoney(byCur[c], c)).join(' + ');
+      $('#totYear').textContent = curs.map(c => fmtMoney(byCur[c] * 12, c)).join(' + ');
+    }
+    $('#totMonthSub').textContent = `across ${subs.length} sub${subs.length === 1 ? '' : 's'}`;
+  };
+
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+
+  // ── Sheet (add/edit) ──
+  const sheetBack = $('#sheetBack');
+  const form = $('#form');
+
+  const openSheet = (sub) => {
+    form.reset();
+    form.elements.id.value = sub?.id || '';
+    if (sub) {
+      $('#sheetTitle').textContent = 'Edit subscription';
+      $('#deleteBtn').style.display = 'block';
+      for (const k of ['name','amount','currency','cycle','nextDate','cardLast4','category','notes']) {
+        if (form.elements[k]) form.elements[k].value = sub[k] ?? '';
+      }
+    } else {
+      $('#sheetTitle').textContent = 'New subscription';
+      $('#deleteBtn').style.display = 'none';
+      form.elements.currency.value = guessCurrency();
+      const d = new Date(); d.setDate(d.getDate() + 7);
+      form.elements.nextDate.value = d.toISOString().slice(0,10);
+    }
+    sheetBack.classList.add('open');
+    setTimeout(() => form.elements.name.focus(), 50);
+  };
+  const closeSheet = () => sheetBack.classList.remove('open');
+
+  const guessCurrency = () => {
+    try {
+      const loc = new Intl.NumberFormat().resolvedOptions().locale;
+      const map = { US: 'USD', GB: 'GBP', NG: 'NGN', CA: 'CAD', AU: 'AUD', IN: 'INR', ZA: 'ZAR', JP: 'JPY' };
+      const region = (loc.split('-')[1] || '').toUpperCase();
+      return map[region] || 'USD';
+    } catch { return 'USD'; }
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form));
+    const sub = {
+      id: data.id || crypto.randomUUID(),
+      name: data.name.trim(),
+      amount: parseFloat(data.amount) || 0,
+      currency: (data.currency || 'USD').trim().toUpperCase(),
+      cycle: data.cycle,
+      nextDate: data.nextDate,
+      cardLast4: (data.cardLast4 || '').replace(/\D/g, '').slice(0, 4),
+      category: data.category.trim(),
+      notes: data.notes.trim(),
+    };
+    const i = subs.findIndex(s => s.id === sub.id);
+    if (i >= 0) subs[i] = sub; else subs.push(sub);
+    save(subs);
+    closeSheet();
+    render();
+  });
+
+  $('#cancelBtn').addEventListener('click', closeSheet);
+  sheetBack.addEventListener('click', (e) => { if (e.target === sheetBack) closeSheet(); });
+  $('#deleteBtn').addEventListener('click', () => {
+    const id = form.elements.id.value;
+    if (!id) return;
+    if (!confirm('Delete this subscription?')) return;
+    subs = subs.filter(s => s.id !== id);
+    save(subs);
+    closeSheet();
+    render();
+  });
+
+  $('#addBtn').addEventListener('click', () => openSheet(null));
+  $('#list').addEventListener('click', (e) => {
+    const el = e.target.closest('.item');
+    if (!el) return;
+    const sub = subs.find(s => s.id === el.dataset.id);
+    if (sub) openSheet(sub);
+  });
+
+  $('#filter').addEventListener('input', render);
+  $('#sort').addEventListener('change', render);
+
+  // ── Menu ──
+  const menu = $('#menu');
+  $('#menuBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    menu.classList.toggle('open');
+  });
+  document.addEventListener('click', () => menu.classList.remove('open'));
+
+  menu.addEventListener('click', (e) => {
+    const act = e.target.closest('button')?.dataset.act;
+    if (!act) return;
+    if (act === 'export') exportJson();
+    if (act === 'import') $('#fileImport').click();
+    if (act === 'sample') loadSample();
+    if (act === 'clear') clearAll();
+    if (act === 'import-csv') $('#csvImport').click();
+    if (act === 'paste') openPasteSheet();
+    if (act === 'photo') $('#photoImport').click();
+    if (act === 'sync') startSync();
+    if (act === 'settings') openSettings();
+  });
+
+  const exportJson = () => {
+    const blob = new Blob([JSON.stringify(subs, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `subs-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  $('#fileImport').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const arr = JSON.parse(await file.text());
+      if (!Array.isArray(arr)) throw new Error('not an array');
+      if (!confirm(`Import ${arr.length} subscriptions? This replaces current data.`)) return;
+      subs = arr.map(s => ({
+        id: s.id || crypto.randomUUID(),
+        name: String(s.name || ''),
+        amount: Number(s.amount) || 0,
+        currency: String(s.currency || 'USD').toUpperCase(),
+        cycle: ['weekly','monthly','quarterly','biannual','yearly'].includes(s.cycle) ? s.cycle : 'monthly',
+        nextDate: s.nextDate || new Date().toISOString().slice(0,10),
+        cardLast4: String(s.cardLast4 || '').replace(/\D/g,'').slice(0,4),
+        category: String(s.category || ''),
+        notes: String(s.notes || ''),
+      }));
+      save(subs);
+      render();
+    } catch (err) {
+      alert('Import failed: ' + err.message);
+    }
+    e.target.value = '';
+  });
+
+  const loadSample = () => {
+    if (subs.length && !confirm('Replace current data with sample?')) return;
+    const t = new Date();
+    const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.toISOString().slice(0,10); };
+    subs = [
+      { id: crypto.randomUUID(), name: 'Netflix',    amount: 15.99, currency: 'USD', cycle: 'monthly',  nextDate: addDays(t, 4),  cardLast4: '4242', category: 'Streaming', notes: '' },
+      { id: crypto.randomUUID(), name: 'Spotify',    amount: 11.99, currency: 'USD', cycle: 'monthly',  nextDate: addDays(t, 12), cardLast4: '4242', category: 'Music',     notes: '' },
+      { id: crypto.randomUUID(), name: 'iCloud+',    amount: 2.99,  currency: 'USD', cycle: 'monthly',  nextDate: addDays(t, 1),  cardLast4: '0007', category: 'Cloud',     notes: '' },
+      { id: crypto.randomUUID(), name: 'NYTimes',    amount: 25,    currency: 'USD', cycle: 'monthly',  nextDate: addDays(t, -2), cardLast4: '0007', category: 'News',      notes: '' },
+      { id: crypto.randomUUID(), name: 'Domain.com', amount: 12,    currency: 'USD', cycle: 'yearly',   nextDate: addDays(t, 60), cardLast4: '4242', category: 'Tools',     notes: '' },
+    ];
+    save(subs);
+    render();
+  };
+
+  const clearAll = () => {
+    if (!subs.length) return;
+    if (!confirm('Delete all subscriptions? This cannot be undone.')) return;
+    subs = [];
+    save(subs);
+    render();
+  };
+
+  // ── Settings (backend URL for Plaid) ──
+  const SETTINGS_KEY = 'subs.settings';
+  const loadSettings = () => {
+    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; }
+    catch { return {}; }
+  };
+  const saveSettings = (s) => localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  let settings = loadSettings();
+
+  const backendUrl = () => (settings.backendUrl || '').replace(/\/+$/, '');
+
+  const settingsBack = $('#settingsBack');
+  const openSettings = async () => {
+    $('#backendUrlInput').value = settings.backendUrl || '';
+    $('#useAiInput').checked = !!settings.useAi;
+    await refreshBackendStatus();
+    settingsBack.classList.add('open');
+  };
+  const closeSettings = () => settingsBack.classList.remove('open');
+
+  $('#settingsCloseBtn').addEventListener('click', closeSettings);
+  settingsBack.addEventListener('click', (e) => { if (e.target === settingsBack) closeSettings(); });
+  $('#settingsSaveBtn').addEventListener('click', async () => {
+    settings.backendUrl = $('#backendUrlInput').value.trim();
+    settings.useAi = $('#useAiInput').checked;
+    saveSettings(settings);
+    await refreshBackendStatus();
+  });
+
+  let lastBackendStatus = { plaid: null, ai: null };
+
+  const refreshBackendStatus = async () => {
+    const status = $('#backendStatus');
+    const disc = $('#disconnectBtn');
+    disc.style.display = 'none';
+    lastBackendStatus = { plaid: null, ai: null };
+    if (!backendUrl()) { status.textContent = 'Backend not configured.'; return lastBackendStatus; }
+    try {
+      const [plaidRes, aiRes] = await Promise.all([
+        fetch(backendUrl() + '/plaid/status').then((r) => r.ok ? r.json() : null).catch(() => null),
+        fetch(backendUrl() + '/ai/status').then((r) => r.ok ? r.json() : null).catch(() => null),
+      ]);
+      if (!plaidRes && !aiRes) {
+        status.textContent = 'Could not reach backend at ' + backendUrl();
+        return lastBackendStatus;
+      }
+      lastBackendStatus = { plaid: plaidRes, ai: aiRes };
+      const lines = [];
+      if (plaidRes) {
+        if (!plaidRes.ready) lines.push(`Plaid: keys missing (${plaidRes.env}).`);
+        else if (!plaidRes.connected) lines.push(`Plaid: ready (${plaidRes.env}). No bank linked.`);
+        else { lines.push(`Plaid: bank linked (${plaidRes.env}).`); disc.style.display = 'block'; }
+      }
+      if (aiRes) {
+        lines.push(aiRes.ready ? `AI: ready (${aiRes.model}).` : 'AI: ANTHROPIC_API_KEY missing on backend.');
+      }
+      status.textContent = lines.join(' ');
+      return lastBackendStatus;
+    } catch (err) {
+      status.textContent = 'Could not reach backend: ' + err.message;
+      return lastBackendStatus;
+    }
+  };
+
+  $('#disconnectBtn').addEventListener('click', async () => {
+    if (!confirm('Disconnect bank from backend?')) return;
+    try {
+      await fetch(backendUrl() + '/plaid/disconnect', { method: 'POST' });
+      await refreshBackendStatus();
+    } catch (err) { alert('Failed: ' + err.message); }
+  });
+
+  // ── CSV parser ──
+  const parseCSV = (text) => {
+    const sample = text.split(/\r?\n/).slice(0, 5).join('\n');
+    const counts = { ',': (sample.match(/,/g) || []).length, ';': (sample.match(/;/g) || []).length, '\t': (sample.match(/\t/g) || []).length };
+    const delim = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0] || ',';
+    const rows = [];
+    let cur = [''];
+    let inQ = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inQ) {
+        if (c === '"' && text[i+1] === '"') { cur[cur.length-1] += '"'; i++; }
+        else if (c === '"') inQ = false;
+        else cur[cur.length-1] += c;
+      } else {
+        if (c === '"') inQ = true;
+        else if (c === delim) cur.push('');
+        else if (c === '\r') { /* skip */ }
+        else if (c === '\n') { rows.push(cur); cur = ['']; }
+        else cur[cur.length-1] += c;
+      }
+    }
+    if (cur.length > 1 || cur[0]) rows.push(cur);
+    return rows.filter(r => r.some(c => String(c).trim()));
+  };
+
+  const detectColumns = (rows) => {
+    for (let i = 0; i < Math.min(5, rows.length); i++) {
+      const cells = rows[i].map(c => String(c).toLowerCase().trim());
+      const dateCol = cells.findIndex(c => /\b(date|posted|trans)/.test(c));
+      const descCol = cells.findIndex(c => /(desc|memo|payee|merchant|details|narration|name)/.test(c));
+      const amountCol = cells.findIndex(c => /^(amount|amt)\b/.test(c));
+      const debitCol = cells.findIndex(c => /^(debit|withdrawal|out)/.test(c));
+      const creditCol = cells.findIndex(c => /^(credit|deposit|in)/.test(c));
+      if (dateCol >= 0 && descCol >= 0 && (amountCol >= 0 || debitCol >= 0)) {
+        return { headerIdx: i, dateCol, descCol, amountCol, debitCol, creditCol };
+      }
+    }
+    if (!rows.length) return null;
+    const sample = rows[0];
+    let dateCol = -1, amountCol = -1, descCol = -1;
+    for (let c = 0; c < sample.length; c++) {
+      const v = String(sample[c] || '').trim();
+      if (dateCol < 0 && parseRowDate(v)) dateCol = c;
+      else if (amountCol < 0 && /-?[\$£€]?\d[\d,]*\.?\d*$/.test(v.trim())) amountCol = c;
+      else if (descCol < 0 && v.length > 3 && /[a-z]/i.test(v)) descCol = c;
+    }
+    if (dateCol >= 0 && descCol >= 0 && amountCol >= 0) {
+      return { headerIdx: -1, dateCol, descCol, amountCol, debitCol: -1, creditCol: -1 };
+    }
+    return null;
+  };
+
+  const parseAmount = (s) => {
+    if (s == null || s === '') return NaN;
+    const str = String(s).trim();
+    const neg = /^\(.*\)$/.test(str) || str.startsWith('-');
+    const cleaned = str.replace(/[^0-9.]/g, '');
+    if (!cleaned) return NaN;
+    const n = parseFloat(cleaned);
+    if (isNaN(n)) return NaN;
+    return neg ? -n : n;
+  };
+
+  const parseRowDate = (s) => {
+    if (!s) return null;
+    const str = String(s).trim();
+    let d = new Date(str);
+    if (!isNaN(d)) return d;
+    const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (m) {
+      let [, a, b, y] = m;
+      if (y.length === 2) y = '20' + y;
+      d = new Date(+y, +a - 1, +b);
+      if (!isNaN(d)) return d;
+    }
+    return null;
+  };
+
+  const normalizeMerchant = (s) => {
+    let n = String(s || '').toLowerCase();
+    n = n.replace(/\d{2}\/\d{2}(\/\d{2,4})?/g, ' ');
+    n = n.replace(/[^a-z0-9 ]+/g, ' ');
+    n = n.replace(/\b\d{3,}\b/g, ' ');
+    n = n.replace(/\b(pos|debit|credit|purchase|payment|recurring|auto|aut|ach|web|online|sq|sp|tst|fee|card|visa|mastercard|amex|usa|inc|llc|co)\b/g, ' ');
+    n = n.replace(/\s+[a-z]{2}\s*$/i, ' ');
+    n = n.replace(/\s+/g, ' ').trim();
+    return n;
+  };
+
+  const titleCase = (s) => s.replace(/\w\S*/g, t => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase());
+
+  const median = (arr) => { const s = [...arr].sort((a,b)=>a-b); return s[Math.floor(s.length/2)]; };
+
+  const cycleFromDays = (days) => {
+    if (days >= 6 && days <= 9) return { cycle: 'weekly', target: 7 };
+    if (days >= 13 && days <= 16) return { cycle: 'weekly', target: 14 };
+    if (days >= 26 && days <= 33) return { cycle: 'monthly', target: 30 };
+    if (days >= 85 && days <= 95) return { cycle: 'quarterly', target: 91 };
+    if (days >= 175 && days <= 190) return { cycle: 'biannual', target: 182 };
+    if (days >= 355 && days <= 375) return { cycle: 'yearly', target: 365 };
+    return null;
+  };
+
+  const detectRecurring = (rows, cols) => {
+    const txns = [];
+    const startIdx = cols.headerIdx >= 0 ? cols.headerIdx + 1 : 0;
+    for (let i = startIdx; i < rows.length; i++) {
+      const r = rows[i];
+      const date = parseRowDate(r[cols.dateCol]);
+      const desc = String(r[cols.descCol] || '').trim();
+      let amount;
+      if (cols.amountCol >= 0) {
+        amount = parseAmount(r[cols.amountCol]);
+      } else {
+        const debit = parseAmount(r[cols.debitCol]);
+        const credit = parseAmount(r[cols.creditCol]);
+        if (!isNaN(debit) && debit !== 0) amount = -Math.abs(debit);
+        else if (!isNaN(credit) && credit !== 0) amount = Math.abs(credit);
+        else amount = NaN;
+      }
+      if (!date || !desc || isNaN(amount)) continue;
+      if (cols.amountCol >= 0 && amount > 0) continue;
+      const key = normalizeMerchant(desc);
+      if (!key) continue;
+      txns.push({ date, desc, amount: Math.abs(amount), key });
+    }
+    if (!txns.length) return [];
+
+    const groups = {};
+    for (const t of txns) (groups[t.key] = groups[t.key] || []).push(t);
+
+    const candidates = [];
+    for (const [key, items] of Object.entries(groups)) {
+      if (items.length < 2) continue;
+      items.sort((a, b) => a.date - b.date);
+      const deltas = [];
+      for (let i = 1; i < items.length; i++) deltas.push((items[i].date - items[i-1].date) / 86400000);
+      const medianDelta = median(deltas);
+      const cls = cycleFromDays(medianDelta);
+      if (!cls) continue;
+
+      const amounts = items.map(i => i.amount);
+      const medianAmt = median(amounts);
+      if (medianAmt <= 0) continue;
+      const variance = amounts.reduce((a, x) => a + Math.pow(x - medianAmt, 2), 0) / amounts.length;
+      const cv = Math.sqrt(variance) / medianAmt;
+      if (cv > 0.25) continue;
+
+      const last = items[items.length - 1].date;
+      const next = new Date(last);
+      next.setDate(next.getDate() + cls.target);
+      const today0 = new Date(); today0.setHours(0,0,0,0);
+      while (next < today0) next.setDate(next.getDate() + cls.target);
+
+      const dvar = deltas.reduce((a, d) => a + Math.pow(d - medianDelta, 2), 0) / deltas.length;
+      const deltaTight = Math.max(0, 1 - (Math.sqrt(dvar) / medianDelta));
+      const amountTight = 1 - cv;
+      const samples = Math.min(1, items.length / 4);
+      const confidence = deltaTight * 0.4 + amountTight * 0.4 + samples * 0.2;
+
+      candidates.push({
+        id: crypto.randomUUID(),
+        name: titleCase(key).slice(0, 40),
+        amount: Math.round(medianAmt * 100) / 100,
+        currency: 'USD',
+        cycle: cls.cycle,
+        nextDate: next.toISOString().slice(0,10),
+        cardLast4: '',
+        category: '',
+        notes: `Detected from ${items.length} transactions`,
+        _confidence: confidence,
+        _samples: items.length,
+      });
+    }
+    candidates.sort((a, b) => b._confidence - a._confidence);
+    return candidates;
+  };
+
+  // ── Review modal ──
+  let reviewCandidates = [];
+  const reviewBack = $('#reviewBack');
+
+  const openReview = (candidates, sourceLabel) => {
+    reviewCandidates = candidates;
+    $('#reviewTitle').textContent = candidates.length ? 'Review detected subscriptions' : 'Nothing detected';
+    const list = $('#reviewList');
+    if (!candidates.length) {
+      list.innerHTML = `<div class="empty"><div class="big">🤷</div>No recurring charges detected.<br/><small>Need at least 2 charges of the same merchant.</small></div>`;
+      $('#reviewAddBtn').style.display = 'none';
+      $('#reviewInfo').textContent = '';
+    } else {
+      $('#reviewAddBtn').style.display = '';
+      $('#reviewInfo').textContent = `${candidates.length} detected from ${sourceLabel}. Tap rows to toggle; edit name or amount inline.`;
+      list.innerHTML = candidates.map((c, i) => {
+        const existing = subs.find(s => normalizeMerchant(s.name) === normalizeMerchant(c.name));
+        const checked = (c._confidence >= 0.55 || existing) ? 'checked' : '';
+        return `
+          <label class="review-row">
+            <input type="checkbox" data-i="${i}" ${checked} />
+            <div>
+              <div class="cand-name">${escapeHtml(c.name)}${existing ? '<span class="pill update">update</span>' : ''}${c._source === 'ai' ? '<span class="pill ai">AI</span>' : ''}</div>
+              <div class="cand-meta">${fmtMoney(c.amount, c.currency)} · ${c.cycle} · next ${c.nextDate} · ${c._samples}× seen</div>
+              <div class="cand-edits">
+                <input data-i="${i}" data-f="name" value="${escapeHtml(c.name)}" />
+                <input data-i="${i}" data-f="amount" type="number" step="0.01" min="0" value="${c.amount}" />
+              </div>
+            </div>
+          </label>`;
+      }).join('');
+    }
+    reviewBack.classList.add('open');
+  };
+  const closeReview = () => reviewBack.classList.remove('open');
+
+  $('#reviewCancelBtn').addEventListener('click', closeReview);
+  reviewBack.addEventListener('click', (e) => { if (e.target === reviewBack) closeReview(); });
+
+  $('#reviewList').addEventListener('input', (e) => {
+    const t = e.target;
+    const i = +t.dataset.i;
+    if (isNaN(i) || !t.dataset.f) return;
+    if (t.dataset.f === 'name') reviewCandidates[i].name = t.value;
+    if (t.dataset.f === 'amount') reviewCandidates[i].amount = parseFloat(t.value) || 0;
+  });
+
+  $('#reviewAddBtn').addEventListener('click', () => {
+    const checkboxes = $('#reviewList').querySelectorAll('input[type="checkbox"]');
+    let added = 0, updated = 0;
+    checkboxes.forEach(cb => {
+      if (!cb.checked) return;
+      const c = reviewCandidates[+cb.dataset.i];
+      const existingIdx = subs.findIndex(s => normalizeMerchant(s.name) === normalizeMerchant(c.name));
+      const clean = {
+        id: existingIdx >= 0 ? subs[existingIdx].id : c.id,
+        name: c.name.trim(),
+        amount: c.amount,
+        currency: c.currency || 'USD',
+        cycle: c.cycle,
+        nextDate: c.nextDate,
+        cardLast4: c.cardLast4 || '',
+        category: c.category || '',
+        notes: c.notes || '',
+      };
+      if (existingIdx >= 0) { subs[existingIdx] = { ...subs[existingIdx], ...clean }; updated++; }
+      else { subs.push(clean); added++; }
+    });
+    save(subs);
+    closeReview();
+    render();
+    if (added || updated) {
+      const msg = [];
+      if (added) msg.push(`${added} added`);
+      if (updated) msg.push(`${updated} updated`);
+      alert('Done: ' + msg.join(', ') + '.');
+    }
+  });
+
+  // ── CSV / paste import flow ──
+
+  const extractTransactionsForAI = (rows, cols) => {
+    const out = [];
+    const startIdx = cols.headerIdx >= 0 ? cols.headerIdx + 1 : 0;
+    for (let i = startIdx; i < rows.length; i++) {
+      const r = rows[i];
+      const date = parseRowDate(r[cols.dateCol]);
+      const desc = String(r[cols.descCol] || '').trim();
+      let amount;
+      if (cols.amountCol >= 0) {
+        amount = parseAmount(r[cols.amountCol]);
+      } else {
+        const debit = parseAmount(r[cols.debitCol]);
+        const credit = parseAmount(r[cols.creditCol]);
+        if (!isNaN(debit) && debit !== 0) amount = -Math.abs(debit);
+        else if (!isNaN(credit) && credit !== 0) amount = Math.abs(credit);
+        else amount = NaN;
+      }
+      if (!date || !desc || isNaN(amount)) continue;
+      out.push({ date: date.toISOString().slice(0, 10), desc, amount: Math.round(amount * 100) / 100 });
+    }
+    return out;
+  };
+
+  const aiRefineCandidates = async (candidates, transactions) => {
+    if (!settings.useAi || !backendUrl()) return [];
+    try {
+      const r = await fetch(backendUrl() + '/ai/detect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transactions,
+          heuristicNames: candidates.map((c) => c.name),
+          today: new Date().toISOString().slice(0, 10),
+          currency: candidates[0]?.currency || 'USD',
+        }),
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const { candidates: aiCands } = await r.json();
+      return (aiCands || []).map((c) => ({ ...c, id: crypto.randomUUID() }));
+    } catch (err) {
+      console.warn('AI refine failed (continuing with heuristic only):', err.message);
+      return [];
+    }
+  };
+
+  const mergeCandidates = (base, extras) => {
+    const baseKeys = new Set(base.map((c) => normalizeMerchant(c.name)));
+    const result = base.slice();
+    for (const c of extras) {
+      const key = normalizeMerchant(c.name);
+      if (!key || baseKeys.has(key)) continue;
+      baseKeys.add(key);
+      result.push(c);
+    }
+    return result;
+  };
+
+  const runTextDetection = async (text, sourceLabel) => {
+    const rows = parseCSV(text);
+    const cols = detectColumns(rows);
+    if (!cols) throw new Error("couldn't find Date / Description / Amount columns");
+    let candidates = detectRecurring(rows, cols);
+    if (settings.useAi && backendUrl()) {
+      const txns = extractTransactionsForAI(rows, cols);
+      if (txns.length) {
+        const aiCands = await aiRefineCandidates(candidates, txns);
+        candidates = mergeCandidates(candidates, aiCands);
+      }
+    }
+    openReview(candidates, sourceLabel);
+  };
+
+  $('#csvImport').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      if (isPdf) {
+        if (file.size > 28 * 1024 * 1024) throw new Error('PDF too large (max ~28 MB).');
+        const dataUrl = await fileToDataUrl(file);
+        await runFileExtraction(dataUrl, file.name);
+      } else {
+        const text = await file.text();
+        await runTextDetection(text, file.name);
+      }
+    } catch (err) {
+      alert('Import failed: ' + err.message);
+    }
+    e.target.value = '';
+  });
+
+  // ── Paste sheet (text or image) ──
+  const pasteBack = $('#pasteBack');
+  let pasteMode = 'text';
+  let pasteImageDataUrl = null;
+
+  const openPasteSheet = () => {
+    pasteMode = 'text';
+    pasteImageDataUrl = null;
+    $('#pasteArea').value = '';
+    $('#pastePreview').style.display = 'none';
+    $('#pasteImg').src = '';
+    $('#pasteArea').style.display = '';
+    $('#imageActions').style.display = 'none';
+    $$('.paste-mode .seg').forEach((el) => el.classList.toggle('active', el.dataset.mode === 'text'));
+    $('#pasteHint').textContent = 'Paste rows from your card statement (CSV, tab-separated, or any columnar text with date, description, amount). Tip: long-press in your bank app, select the transactions, copy, then paste here.';
+    pasteBack.classList.add('open');
+    setTimeout(() => $('#pasteArea').focus(), 60);
+  };
+  const closePasteSheet = () => pasteBack.classList.remove('open');
+
+  $('#pasteCloseBtn').addEventListener('click', closePasteSheet);
+  pasteBack.addEventListener('click', (e) => { if (e.target === pasteBack) closePasteSheet(); });
+
+  $$('.paste-mode .seg').forEach((el) => {
+    el.addEventListener('click', () => {
+      const mode = el.dataset.mode;
+      pasteMode = mode;
+      $$('.paste-mode .seg').forEach((s) => s.classList.toggle('active', s.dataset.mode === mode));
+      if (mode === 'image') {
+        $('#pasteHint').textContent = 'Tap "Paste image" to grab a screenshot from your clipboard, or "Choose image" to pick from your photos. Needs backend with ANTHROPIC_API_KEY.';
+        $('#pasteArea').style.display = 'none';
+        $('#imageActions').style.display = 'flex';
+      } else {
+        $('#pasteHint').textContent = 'Paste rows from your card statement (CSV, tab-separated, or any columnar text with date, description, amount).';
+        $('#pasteArea').style.display = '';
+        $('#imageActions').style.display = 'none';
+        $('#pastePreview').style.display = 'none';
+        pasteImageDataUrl = null;
+      }
+    });
+  });
+
+  $('#pasteFromClipboardBtn').addEventListener('click', async () => {
+    if (!navigator.clipboard || !navigator.clipboard.read) {
+      alert('Your browser does not support reading images from the clipboard. Use "Choose image" instead.');
+      return;
+    }
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        for (const type of item.types) {
+          if (type.startsWith('image/')) {
+            const blob = await item.getType(type);
+            await loadPasteImage(new File([blob], 'pasted.' + type.split('/')[1], { type }));
+            return;
+          }
+        }
+      }
+      alert('No image found in your clipboard. Copy a screenshot first.');
+    } catch (err) {
+      alert('Could not read clipboard: ' + err.message + '\n\nOn iOS, allow Paste when prompted, or use "Choose image".');
+    }
+  });
+
+  $('#chooseImageBtn').addEventListener('click', () => $('#pasteFilePicker').click());
+  $('#pasteFilePicker').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (f) await loadPasteImage(f);
+    e.target.value = '';
+  });
+
+  $('#pasteArea').addEventListener('paste', async (e) => {
+    const items = e.clipboardData?.items || [];
+    for (const it of items) {
+      if (it.kind === 'file' && it.type.startsWith('image/')) {
+        e.preventDefault();
+        const file = it.getAsFile();
+        if (!file) return;
+        await loadPasteImage(file);
+        return;
+      }
+    }
+  });
+
+  const loadPasteImage = async (file) => {
+    const dataUrl = await fileToDataUrl(file);
+    pasteImageDataUrl = dataUrl;
+    pasteMode = 'image';
+    $('#pasteImg').src = dataUrl;
+    $('#pasteImgInfo').textContent = `Image ready (${Math.round(file.size / 1024)} KB)`;
+    $('#pastePreview').style.display = 'block';
+    $('#pasteArea').style.display = 'none';
+    $$('.paste-mode .seg').forEach((s) => s.classList.toggle('active', s.dataset.mode === 'image'));
+  };
+
+  $('#pasteImgClear').addEventListener('click', () => {
+    pasteImageDataUrl = null;
+    $('#pastePreview').style.display = 'none';
+    if (pasteMode === 'image') {
+      $('#imageActions').style.display = 'flex';
+    } else {
+      $('#pasteArea').style.display = '';
+    }
+  });
+
+  const fileToDataUrl = (file) => new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error('Could not read file'));
+    r.readAsDataURL(file);
+  });
+
+  const setBusy = (btn, busy, label) => {
+    if (busy) {
+      btn.dataset.origText = btn.textContent;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>' + (label || 'Working…');
+    } else {
+      btn.disabled = false;
+      btn.textContent = btn.dataset.origText || 'Save';
+    }
+  };
+
+  $('#pasteGoBtn').addEventListener('click', async () => {
+    const btn = $('#pasteGoBtn');
+    setBusy(btn, true, 'Detecting…');
+    try {
+      if (pasteImageDataUrl) {
+        await runImageDetection(pasteImageDataUrl, 'pasted image');
+      } else {
+        const text = $('#pasteArea').value;
+        if (!text.trim()) throw new Error('Nothing to detect — paste text or an image first.');
+        await runTextDetection(text, 'pasted text');
+      }
+      closePasteSheet();
+    } catch (err) {
+      alert('Detection failed: ' + err.message);
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  // ── Photo (camera/gallery) ──
+  $('#photoImport').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      await runImageDetection(dataUrl, file.name);
+    } catch (err) {
+      alert('Photo import failed: ' + err.message);
+    }
+    e.target.value = '';
+  });
+
+  const runFileExtraction = async (dataUrl, sourceLabel) => {
+    if (!backendUrl()) throw new Error('Set a Backend URL in Settings first (image/PDF extraction needs ANTHROPIC_API_KEY on the backend).');
+    const r = await fetch(backendUrl() + '/ai/extract', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ file: dataUrl, today: new Date().toISOString().slice(0, 10), currency: 'USD' }),
+    });
+    if (!r.ok) {
+      const detail = await r.json().catch(() => ({}));
+      throw new Error(detail.detail || detail.error || ('HTTP ' + r.status));
+    }
+    const { candidates } = await r.json();
+    const cands = (candidates || []).map((c) => ({ ...c, id: crypto.randomUUID() }));
+    openReview(cands, sourceLabel);
+  };
+  const runImageDetection = runFileExtraction;
+
+  // ── Plaid auto-sync flow ──
+  const loadPlaidLink = () => new Promise((resolve, reject) => {
+    if (window.Plaid) return resolve(window.Plaid);
+    const s = document.createElement('script');
+    s.src = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js';
+    s.onload = () => resolve(window.Plaid);
+    s.onerror = () => reject(new Error('Failed to load Plaid Link'));
+    document.head.appendChild(s);
+  });
+
+  const startSync = async () => {
+    if (!backendUrl()) {
+      alert('Set your backend URL in Settings first.');
+      openSettings();
+      return;
+    }
+    let status;
+    try {
+      const r = await fetch(backendUrl() + '/plaid/status');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      status = await r.json();
+    } catch (err) {
+      alert('Backend not reachable: ' + err.message);
+      return;
+    }
+    if (!status.ready) {
+      alert('Backend is missing Plaid credentials (PLAID_CLIENT_ID / PLAID_SECRET).');
+      return;
+    }
+    if (!status.connected) {
+      await connectBank();
+      return;
+    }
+    await syncNow();
+  };
+
+  const connectBank = async () => {
+    try {
+      const tokRes = await fetch(backendUrl() + '/plaid/link-token', { method: 'POST' });
+      if (!tokRes.ok) throw new Error('link-token HTTP ' + tokRes.status);
+      const { link_token } = await tokRes.json();
+      const Plaid = await loadPlaidLink();
+      const handler = Plaid.create({
+        token: link_token,
+        onSuccess: async (public_token) => {
+          try {
+            const ex = await fetch(backendUrl() + '/plaid/exchange', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ public_token }),
+            });
+            if (!ex.ok) throw new Error('exchange HTTP ' + ex.status);
+            await syncNow();
+          } catch (err) { alert('Exchange failed: ' + err.message); }
+        },
+        onExit: (err) => { if (err) console.warn('Plaid exit:', err); },
+      });
+      handler.open();
+    } catch (err) {
+      alert('Connect failed: ' + err.message);
+    }
+  };
+
+  const syncNow = async () => {
+    try {
+      const r = await fetch(backendUrl() + '/plaid/recurring');
+      if (!r.ok) throw new Error('recurring HTTP ' + r.status);
+      const { streams } = await r.json();
+      const candidates = (streams || []).map(s => ({
+        ...s,
+        id: s.id || crypto.randomUUID(),
+        _confidence: s._confidence ?? 0.9,
+        _samples: s._samples ?? 0,
+      }));
+      openReview(candidates, 'your bank');
+    } catch (err) {
+      alert('Sync failed: ' + err.message);
+    }
+  };
+
+  // ── Service worker (offline + auto-update) ──
+  if ('serviceWorker' in navigator) {
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloading) return;
+      reloading = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register('subs-sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        reg.update().catch(() => {});
+        setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+      })
+      .catch(() => {});
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

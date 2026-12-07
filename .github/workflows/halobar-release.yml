@@ -1,0 +1,40 @@
+name: Release Halo Bar
+
+# Push a tag like `halobar-v0.2.0` (matching the version in
+# halobar/src-tauri/tauri.conf.json) to publish a signed release.
+# Installed copies of Halo Bar find it through latest.json and offer it.
+on:
+  push:
+    tags: ["halobar-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: halobar/src-tauri
+      - run: npm ci
+        working-directory: halobar
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          projectPath: halobar
+          tagName: halobar-v__VERSION__
+          releaseName: Halo Bar v__VERSION__
+          releaseBody: Install with the setup .exe below. Halo Bar 0.2 and later update themselves from here.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
