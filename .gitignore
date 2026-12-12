@@ -3,3 +3,4 @@ node_modules/
 .tokens.json
 .plaid-tokens.json
 .twitch-tokens.json
+MessageScheduler.zip
