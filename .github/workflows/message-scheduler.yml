@@ -7,6 +7,9 @@ on:
       - ".github/workflows/message-scheduler.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -17,9 +20,19 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r message-scheduler/requirements.txt pyinstaller
+      - name: Stamp version
+        run: Set-Content message-scheduler/_version.py "VERSION = ${{ github.run_number }}"
       - name: Build exe
-        run: pyinstaller --onefile --windowed --name SendLater message-scheduler/message_scheduler.py
+        run: pyinstaller --onefile --windowed --name SendLater --paths message-scheduler message-scheduler/message_scheduler.py
       - uses: actions/upload-artifact@v4
         with:
           name: SendLater
           path: dist/SendLater.exe
+      - name: Publish release (every installed copy updates from this)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "sendlater-v${{ github.run_number }}" dist/SendLater.exe
+          --repo "${{ github.repository }}" --target "${{ github.sha }}"
+          --title "Send Later v${{ github.run_number }}"
+          --notes "Automatic build from ${{ github.ref_name }}. Installed copies update themselves."

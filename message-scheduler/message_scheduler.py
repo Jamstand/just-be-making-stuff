@@ -18,6 +18,8 @@ from tkinter import messagebox, ttk
 import pythoncom
 import win32com.client
 
+import updater
+
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "SendLater")
 JOBS_FILE = os.path.join(APP_DIR, "scheduled.json")
 LOG_FILE = os.path.join(APP_DIR, "log.txt")
@@ -136,7 +138,7 @@ class SendLaterDialog(tk.Toplevel):
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Send Later for Outlook")
+        self.title(f"Send Later for Outlook  v{updater.VERSION}")
         self.geometry("720x560")
         try:
             self.jobs = json.load(open(JOBS_FILE, encoding="utf-8"))
@@ -149,6 +151,7 @@ class App(tk.Tk):
         self.show_jobs()
         threading.Thread(target=self.watch, daemon=True).start()
         self.tick_clock()
+        threading.Thread(target=self.auto_update, daemon=True).start()
         self.protocol("WM_DELETE_WINDOW", self.close)
 
     def build(self):
@@ -288,6 +291,25 @@ class App(tk.Tk):
                 except Exception as e:
                     log(f"Check failed: {e}")
             time.sleep(15)
+
+    def auto_update(self):
+        """Check GitHub for a newer build at start and every 6 hours."""
+        time.sleep(5)
+        while True:
+            rel = updater.check()
+            soon = dt.datetime.now() + dt.timedelta(minutes=10)
+            busy = any(j["status"] == "waiting" and dt.datetime.fromisoformat(j["when"]) <= soon
+                       for j in self.jobs)
+            if rel and not busy:
+                try:
+                    self.after(0, self.status.set, log(f"Updating to v{rel[0]}…"))
+                    updater.install(rel[1])
+                    log(f"Restarting into v{rel[0]}")
+                    self.after(0, self.destroy)
+                    return
+                except Exception as e:
+                    log(f"Update failed: {e}")
+            time.sleep(6 * 3600 if not busy else 900)
 
     def finish(self):
         action = self.after_done.get()

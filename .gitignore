@@ -5,3 +5,4 @@ node_modules/
 .twitch-tokens.json
 MessageScheduler.zip
 SendLater.zip
+message-scheduler/_version.py

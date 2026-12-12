@@ -11,3 +11,5 @@ Schedule emails you've already written in Outlook, like iMessage "Send Later".
 Times use your Windows clock. Cancel moves an email back to Drafts.
 The new Outlook app isn't supported (no automation); use classic Outlook, or the new Outlook's own "Schedule send".
 Log: `%APPDATA%\SendLater\log.txt`.
+
+
