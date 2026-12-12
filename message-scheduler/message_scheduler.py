@@ -139,7 +139,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(f"Send Later for Outlook  v{updater.VERSION}")
-        self.geometry("720x560")
+        self.geometry("720x600")
         try:
             self.jobs = json.load(open(JOBS_FILE, encoding="utf-8"))
         except (OSError, ValueError):
