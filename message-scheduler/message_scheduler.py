@@ -75,14 +75,14 @@ def nice_time(t):
     elif t.date() == today + dt.timedelta(days=1):
         day = "Tomorrow"
     else:
-        day = t.strftime("%a %b %d").replace(" 0", " ")
+        day = t.strftime("%a, %b %d").replace(" 0", " ")
     return f"{day} at {t.strftime('%I:%M %p').lstrip('0')}"
 
 
 def countdown(t):
     s = int((t - dt.datetime.now()).total_seconds())
     if s <= 0:
-        return "Sending now"
+        return "Sending Now"
     d, s = divmod(s, 86400)
     h, s = divmod(s, 3600)
     m, s = divmod(s, 60)
@@ -110,7 +110,7 @@ def scan():
                     body = re.sub(r"\s+", " ", it.Body or "").strip()
                     found.append({
                         "id": it.EntryID, "store": store.StoreID, "account": store.DisplayName,
-                        "kind": kind, "to": it.To or "", "subject": it.Subject or "No subject",
+                        "kind": kind, "to": it.To or "", "subject": it.Subject or "No Subject",
                         "body": body[:220],
                         "when": com_time(it.DeferredDeliveryTime) if kind == "outbox" else None,
                         "tagged": TAG in (it.Categories or "") or it.FlagStatus == 2,
@@ -126,7 +126,7 @@ def shelves_for(items):
     stuck = [i for i in items if i["kind"] == "outbox" and not i["when"]]
     drafts = [i for i in items if i["kind"] == "draft" and not i["tagged"]]
     return [(name, rows) for name, rows in (
-        ("Scheduled", scheduled), ("Tagged Send Later", tagged),
+        ("Scheduled", scheduled), ("Tagged for Later", tagged),
         ("Outbox", stuck), ("Drafts", drafts)) if rows]
 
 
@@ -201,7 +201,23 @@ def initials(to):
 
 
 def clip(text, n):
-    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
+    """Fit text to n characters by cutting at a word break; no trailing ellipsis."""
+    if len(text) <= n:
+        return text
+    cut = text[:n].rsplit(" ", 1)[0] if " " in text[:n] else text[:n]
+    return cut.rstrip(" ,;:-–—")
+
+
+def preview(text, n):
+    """Body preview: end on a whole sentence or clause, never mid-phrase."""
+    if len(text) <= n:
+        return text
+    head = text[:n]
+    for mark in (". ", "! ", "? ", ", ", "; ", " - "):
+        i = head.rfind(mark)
+        if i >= n * 0.4:
+            return head[:i + 1].rstrip(",;- ")
+    return clip(text, n)
 
 
 def apply_style(root):
@@ -296,21 +312,21 @@ class SendLaterDialog(Sheet):
     """iMessage-style picker: quick choices plus a custom date and time."""
 
     def __init__(self, parent, subject):
-        super().__init__(parent, "Send Later", f"When should “{clip(subject, 60)}” go out?")
+        super().__init__(parent, "Send Later", f"Choose when “{clip(subject, 32)}” sends")
         now = dt.datetime.now()
         tomorrow = now.date() + dt.timedelta(days=1)
         monday = now.date() + dt.timedelta(days=(7 - now.weekday()) or 7)
         first = None
-        for label, t in (("In 1 hour", now + dt.timedelta(hours=1)),
+        for label, t in (("In 1 Hour", now + dt.timedelta(hours=1)),
                          ("Tonight", dt.datetime.combine(now.date(), dt.time(21))),
-                         ("Tomorrow morning", dt.datetime.combine(tomorrow, dt.time(8))),
-                         ("Monday morning", dt.datetime.combine(monday, dt.time(8)))):
+                         ("Tomorrow Morning", dt.datetime.combine(tomorrow, dt.time(8))),
+                         ("Monday Morning", dt.datetime.combine(monday, dt.time(8)))):
             if t > now:
                 row = self.option(label, nice_time(t), t.replace(second=0, microsecond=0))
                 first = first or row
 
         tk.Frame(self.body, bg=LINE, height=1).pack(fill="x", pady=16)
-        tk.Label(self.body, text="Pick a date and time", bg=SURFACE, fg=TEXT_2,
+        tk.Label(self.body, text="Custom Time", bg=SURFACE, fg=TEXT_2,
                  font=(FONT, 10)).pack(anchor="w", pady=(0, 8))
         pick = tk.Frame(self.body, bg=SURFACE)
         pick.pack(anchor="w")
@@ -346,10 +362,10 @@ class SendLaterDialog(Sheet):
             h = int(self.hour.get()) % 12 + (12 if self.ampm.get() == "PM" else 0)
             t = dt.datetime.combine(self.days[self.day_cb.current()], dt.time(h, int(self.minute.get())))
         except ValueError:
-            messagebox.showerror("Send Later", "That time isn't valid", parent=self)
+            messagebox.showerror("Choose a Valid Time", "That time doesn't exist", parent=self)
             return
         if t <= dt.datetime.now():
-            messagebox.showerror("Send Later", "Pick a time in the future", parent=self)
+            messagebox.showerror("Choose a Later Time", "That time has already passed", parent=self)
             return
         self.done(t)
 
@@ -376,7 +392,7 @@ class App(tk.Tk):
         self.focus_t = 1.0                 # focus animation 0 -> 1
         self.prev_focus = None
         self.awake = False
-        self.after_done = "Do nothing"
+        self.after_done = "Do Nothing"
         self.message = ""
         self.watched = {}                  # entry id -> (subject, when) of scheduled items
         self.hits = []                     # (x1, y1, x2, y2, row, col) for mouse clicks
@@ -407,7 +423,7 @@ class App(tk.Tk):
             self.items = scan()
         except Exception as e:
             self.items = []
-            self.message = "Couldn't read Outlook. Open classic Outlook and press R"
+            self.message = "Can't reach Outlook. Open classic Outlook, then press R"
             log(f"Scan failed: {e}")
         self.shelves = shelves_for(self.items)
         for i in self.items:
@@ -463,7 +479,7 @@ class App(tk.Tk):
         self.draw()
 
     def cycle_after(self):
-        opts = ["Do nothing", "Sleep", "Shut down"]
+        opts = ["Do Nothing", "Sleep", "Shut Down"]
         self.after_done = opts[(opts.index(self.after_done) + 1) % 3]
         self.draw()
 
@@ -473,10 +489,10 @@ class App(tk.Tk):
         if not item:
             return
         if item["kind"] == "outbox" and item["when"]:
-            sheet = Sheet(self, clip(item["subject"], 40), f"Scheduled for {nice_time(item['when'])}")
-            first = sheet.option("Change time", "", "change")
-            sheet.option("Move back to Drafts", "", "unschedule")
-            sheet.option("Send now", "", "now")
+            sheet = Sheet(self, clip(item["subject"], 32), f"Sends {nice_time(item['when'])}")
+            first = sheet.option("Change Time", "", "change")
+            sheet.option("Move to Drafts", "", "unschedule")
+            sheet.option("Send Now", "", "now")
             sheet.bind("<Up>", lambda e: e.widget.tk_focusPrev().focus_set())
             sheet.bind("<Down>", lambda e: e.widget.tk_focusNext().focus_set())
             sheet.after(50, first.focus_set)
@@ -492,7 +508,7 @@ class App(tk.Tk):
 
     def schedule(self, item):
         if not item["to"]:
-            messagebox.showerror("Send Later", "This email has no recipient yet. Add one in Outlook first")
+            messagebox.showerror("Add a Recipient", "Add a recipient in Outlook before scheduling")
             return
         when = SendLaterDialog(self, item["subject"]).show(self)
         if when:
@@ -504,11 +520,12 @@ class App(tk.Tk):
             mail.DeferredDeliveryTime = when.strftime("%m/%d/%Y %I:%M %p") if when else NEVER
             mail.Save()
             mail.Send()  # Outlook holds it in the Outbox until that time
-            self.message = (f"“{clip(item['subject'], 40)}” sends {nice_time(when)}" if when
-                            else f"Sending “{clip(item['subject'], 40)}” now")
+            self.message = (f"“{clip(item['subject'], 28)}” sends {nice_time(when)}" if when
+                            else f"Sending “{clip(item['subject'], 36)}”")
             log(f"Scheduled '{item['subject']}' for {when or 'now'}")
         except Exception as e:
-            messagebox.showerror("Outlook", f"Couldn't schedule that email\n\n{e}")
+            log(f"Schedule failed: {e}")
+            messagebox.showerror("Couldn't Schedule", "Outlook rejected the change. Try again.")
         self.rescan()
 
     def unschedule(self, item):
@@ -519,10 +536,11 @@ class App(tk.Tk):
             mail.Save()
             mail.Move(ns.GetStoreFromID(item["store"]).GetDefaultFolder(OL_DRAFTS))
             self.watched.pop(item["id"], None)
-            self.message = f"Moved “{clip(item['subject'], 40)}” back to Drafts"
+            self.message = f"“{clip(item['subject'], 32)}” moved to Drafts"
             log(f"Unscheduled '{item['subject']}'")
         except Exception as e:
-            messagebox.showerror("Outlook", f"Couldn't move that email\n\n{e}")
+            log(f"Move failed: {e}")
+            messagebox.showerror("Couldn't Move Email", "Outlook rejected the change. Try again.")
         self.rescan()
 
     # ---- drawing
@@ -559,31 +577,32 @@ class App(tk.Tk):
         rounded(c, pad, ht, W - pad, ht + hero_h, 20, fill=HERO, outline=LINE)
         if sched:
             nxt = sched[0]
-            c.create_text(pad + 48, ht + 44, text="Up next", fill=ACCENT_TEXT,
+            c.create_text(pad + 48, ht + 44, text="Up Next", fill=ACCENT_TEXT,
                           font=strong(11), anchor="w")
-            c.create_text(pad + 48, ht + 88, text=clip(nxt["subject"], 40), fill=TEXT,
+            c.create_text(pad + 48, ht + 88, text=clip(nxt["subject"], 32), fill=TEXT,
                           font=strong(28), anchor="w")
-            c.create_text(pad + 48, ht + 130, text=f"To {clip(nxt['to'], 60)}", fill=TEXT_2,
+            c.create_text(pad + 48, ht + 130, text=f"To {clip(nxt['to'], 40)}", fill=TEXT_2,
                           font=(FONT, 12), anchor="w")
-            c.create_text(pad + 48, ht + 160, text=clip(nxt["body"], 80), fill=MUTED,
+            c.create_text(pad + 48, ht + 160, text=preview(nxt["body"], 72), fill=MUTED,
                           font=(FONT, 11), anchor="w")
             c.create_text(pad + 48, ht + 194, text=nice_time(nxt["when"]), fill=TEXT_2,
                           font=(FONT, 11), anchor="w")
             c.create_text(W - pad - 48, ht + 100, text=countdown(nxt["when"]), fill=TEXT,
                           font=(FONT, 40), anchor="e")
             c.create_text(W - pad - 48, ht + 150,
-                          text=f"{len(sched)} scheduled · PC stays awake until they send",
+                          text=f"{len(sched)} scheduled · PC stays awake until sent",
                           fill=MUTED, font=(FONT, 10), anchor="e")
         else:
-            c.create_text(pad + 48, ht + 96, text="Nothing scheduled", fill=TEXT,
+            c.create_text(pad + 48, ht + 96, text="Nothing Scheduled", fill=TEXT,
                           font=strong(28), anchor="w")
             c.create_text(pad + 48, ht + 140,
-                          text="Pick an email below and press Enter to choose when it sends",
+                          text=("Select an email and press Enter to schedule it" if self.items
+                                else "Write a draft in Outlook, then press R"),
                           fill=TEXT_2, font=(FONT, 12), anchor="w")
 
         # shelves
         if not self.shelves:
-            c.create_text(pad, shelves_top + sy + 20, text="No drafts or Outbox emails found in any Outlook account",
+            c.create_text(pad, shelves_top + sy + 20, text="Nothing to send",
                           fill=TEXT_2, font=(FONT, 12), anchor="w")
         focus_card = None
         per_view = max(1, int((W - 2 * pad + GAP) // (CARD_W + GAP)))
@@ -619,8 +638,8 @@ class App(tk.Tk):
         c.create_text(pad, 40, text="Send Later", fill=TEXT, font=strong(15), anchor="w")
         x = c.bbox(c.create_text(W - pad, 40, text=now.strftime("%I:%M %p").lstrip("0"), fill=TEXT,
                                  font=(FONT, 15), anchor="e"))[0] - 32
-        x = self.hint(x, 40, "T", "Light mode" if self.theme == "dark" else "Dark mode", right=True) - 24
-        self.hint(x, 40, "A", f"After sending: {self.after_done}", right=True)
+        x = self.hint(x, 40, "T", "Light Mode" if self.theme == "dark" else "Dark Mode", right=True) - 24
+        self.hint(x, 40, "A", f"After Sending: {self.after_done}", right=True)
 
         # footer: remote-style key hints, then the latest message
         c.create_rectangle(0, H - 48, W, H, fill=BG, outline="")
@@ -668,18 +687,18 @@ class App(tk.Tk):
         c.create_oval(x1 + p, y1 + p, x1 + p + av, y1 + p + av, fill=color, outline="")
         c.create_text(x1 + p + av / 2, y1 + p + av / 2, text=initials(item["to"]), fill="#FFFFFF",
                       font=strong(int(12 * s)))
-        c.create_text(x1 + p + av + 12, y1 + p + 10 * s, text=clip(item["subject"], 24), fill=TEXT,
+        c.create_text(x1 + p + av + 12, y1 + p + 10 * s, text=clip(item["subject"], 22), fill=TEXT,
                       font=strong(int(12 * s)), anchor="w")
-        c.create_text(x1 + p + av + 12, y1 + p + 30 * s, text=clip(item["to"] or "No recipient", 30),
+        c.create_text(x1 + p + av + 12, y1 + p + 30 * s, text=clip(item["to"] or "No Recipient", 28),
                       fill=TEXT_2, font=(FONT, int(10 * s)), anchor="w")
-        c.create_text(x1 + p, y1 + p + av + 14 * s, text=clip(item["body"], 90) or "No message text",
+        c.create_text(x1 + p, y1 + p + av + 14 * s, text=preview(item["body"], 66) or "No message",
                       fill=MUTED, font=(FONT, int(10 * s)), anchor="nw", width=w - 2 * p)
         if item["kind"] == "outbox" and item["when"]:
             foot, color = countdown(item["when"]), TEXT
         elif item["kind"] == "outbox":
-            foot, color = "In Outbox, not scheduled", WARN
+            foot, color = "Not Scheduled", WARN
         elif item["tagged"]:
-            foot, color = "Tagged Send Later", ACCENT_TEXT
+            foot, color = "Tagged", ACCENT_TEXT
         else:
             foot, color = item["account"], MUTED
         c.create_text(x1 + p, y2 - 22 * s, text=clip(foot, 34), fill=color,
@@ -726,7 +745,8 @@ class App(tk.Tk):
             time.sleep(15)
 
     def sent(self, subject):
-        self.message = log(f"Sent '{subject}'").split("] ", 1)[1]
+        log(f"Sent '{subject}'")
+        self.message = f"“{clip(subject, 36)}” sent"
         try:
             hist = json.load(open(HISTORY_FILE, encoding="utf-8"))
         except (OSError, ValueError):
@@ -755,21 +775,26 @@ class App(tk.Tk):
 
     def finish(self):
         action = self.after_done
-        if action == "Do nothing":
+        if action == "Do Nothing":
             return
         log(f"All sent; {action.lower()} in 60 seconds")
         time.sleep(60)
-        if action == "Shut down":
+        if action == "Shut Down":
             subprocess.run(["shutdown", "/s", "/t", "0"])
         else:
             subprocess.run(["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"])
 
     def close(self):
-        if self.scheduled() and not messagebox.askyesno(
-                "Emails scheduled",
-                "Outlook will still send them at their times while it's open, but this app won't keep "
-                "the PC awake.\nClose anyway?"):
-            return
+        if self.scheduled():
+            sheet = Sheet(self, "Emails Are Scheduled",
+                          "Outlook still sends them while it's open, but your PC may sleep.")
+            actions = tk.Frame(sheet.body, bg=SURFACE)
+            actions.pack(fill="x", pady=(8, 0))
+            Button(actions, "Keep Open", lambda: sheet.done("keep")).pack(side="right")
+            Button(actions, "Quit Anyway", lambda: sheet.done("quit"), kind="link").pack(side="right", padx=(0, 12))
+            sheet.bind("<Return>", lambda e: sheet.done("keep"))
+            if sheet.show(self) != "quit":
+                return
         keep_awake(False)
         self.destroy()
 

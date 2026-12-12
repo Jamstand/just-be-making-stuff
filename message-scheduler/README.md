@@ -4,7 +4,7 @@ Finds every email waiting to be sent in classic Outlook and schedules it, like i
 
 ## What it scans (all Outlook accounts, on open and when you press R)
 - **Scheduled**: Outbox emails with a send time, with a live countdown
-- **Tagged Send Later**: drafts with the "Send Later" category or a follow-up flag
+- **Tagged for Later**: drafts with the "Send Later" category or a follow-up flag
 - **Outbox**: emails stuck in the Outbox with no send time
 - **Drafts**: everything else you've written but not sent
 
