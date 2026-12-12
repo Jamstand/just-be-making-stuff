@@ -1,0 +1,25 @@
+name: Build Message Scheduler exe
+
+on:
+  push:
+    paths:
+      - "message-scheduler/**"
+      - ".github/workflows/message-scheduler.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r message-scheduler/requirements.txt pyinstaller
+      - name: Build exe
+        run: pyinstaller --onefile --windowed --name MessageScheduler message-scheduler/message_scheduler.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MessageScheduler
+          path: dist/MessageScheduler.exe
