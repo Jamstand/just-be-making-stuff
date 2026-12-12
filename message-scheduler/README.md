@@ -9,7 +9,7 @@ Finds every email waiting to be sent in classic Outlook and schedules it, like i
 - **Drafts**: everything else you've written but not sent
 
 ## Using it
-- Arrow keys move between cards, Enter opens the card, R rescans, A changes what happens after sending
+- Arrow keys move between cards, Enter opens the card, R rescans, A changes what happens after sending, T switches light and dark mode (starts from your Windows setting)
 - Mouse works too: click to select, double-click to open
 - Enter on a draft opens the Send Later picker (In 1 hour, Tonight, Tomorrow morning, Monday morning, or any date and time)
 - Enter on a scheduled email: change time, move back to Drafts, or send now

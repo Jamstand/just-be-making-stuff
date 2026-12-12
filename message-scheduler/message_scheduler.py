@@ -132,19 +132,51 @@ def shelves_for(items):
 
 # ------------------------------------------------------------- look
 
-BG = "#0B0B0E"
-CARD = "#1C1C22"
-CARD_FOCUS = "#2A2A33"
-LINE = "#2E2E37"
-TEXT = "#F4F4F6"
-TEXT_2 = "#A4A4AF"
-MUTED = "#6E6E7A"
-ACCENT = "#3C78F0"
-ACCENT_HOVER = "#5089F5"
-SURFACE = "#17171C"   # dialogs
-SELECT = "#26262E"
+THEMES = {
+    "dark": dict(BG="#0B0B0E", CARD="#1B1B21", CARD_FOCUS="#26262E", LINE="#2C2C34", TEXT="#F2F2F4",
+                 TEXT_2="#A3A3AD", MUTED="#71717C", ACCENT="#3C78F0", ACCENT_HOVER="#5089F5",
+                 ACCENT_TEXT="#7FA6F7", SURFACE="#17171C", SELECT="#24242C", HERO="#141419",
+                 HALO="#202027", EDGE="#8C8C99", WARN="#D9A04A", KEY="#24242C"),
+    "light": dict(BG="#F1F1F3", CARD="#FFFFFF", CARD_FOCUS="#FFFFFF", LINE="#E1E1E6", TEXT="#18181C",
+                  TEXT_2="#54545E", MUTED="#83838E", ACCENT="#2F5BD3", ACCENT_HOVER="#2850BD",
+                  ACCENT_TEXT="#2F5BD3", SURFACE="#FFFFFF", SELECT="#EDF0F7", HERO="#FFFFFF",
+                  HALO="#DADAE0", EDGE="#B4B4BF", WARN="#A8620A", KEY="#E6E6EA"),
+}
+globals().update(THEMES["dark"])
 FONT = "Segoe UI"
-AVATAR = ["#5B6BD6", "#3F8F7A", "#B0663D", "#8B5BB5", "#3E7FB0", "#A8505E"]
+STRONG = "Segoe UI Semibold"  # 600 weight on Windows; falls back to bold elsewhere
+
+
+def strong(size):
+    return (STRONG, size) if STRONG else (FONT, size, "bold")
+
+
+SETTINGS_FILE = os.path.join(APP_DIR, "settings.json")
+
+
+def system_theme():
+    """Follow Windows' app theme (Settings > Personalization > Colors)."""
+    try:
+        import winreg
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                             r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+        return "light" if winreg.QueryValueEx(key, "AppsUseLightTheme")[0] else "dark"
+    except Exception:
+        return "dark"
+
+
+def load_settings():
+    try:
+        return json.load(open(SETTINGS_FILE, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_settings(data):
+    json.dump(data, open(SETTINGS_FILE, "w", encoding="utf-8"), indent=2)
+
+
+AVATAR = ["#5767C4", "#3C8573", "#A8643F", "#7F58A8", "#3B76A3", "#9E4E5B"]  # muted, readable with white
 
 CARD_W, CARD_H, GAP = 300, 176, 28
 FOCUS_SCALE = 1.08
@@ -196,7 +228,7 @@ class Button(tk.Label):
         self.colors = (ACCENT, ACCENT_HOVER) if primary else (bg, bg)
         self.fg = ("#FFFFFF", "#FFFFFF") if primary else (TEXT_2, TEXT)
         super().__init__(parent, text=text, bg=self.colors[0], fg=self.fg[0], cursor="hand2",
-                         font=(FONT, 10, "bold" if primary else "normal"),
+                         font=strong(10) if primary else (FONT, 10),
                          padx=18 if primary else 6, pady=9 if primary else 6, **kw)
         self.command = command
         self.bind("<Enter>", lambda e: self.config(bg=self.colors[1], fg=self.fg[1]))
@@ -215,7 +247,7 @@ class Sheet(tk.Toplevel):
         self.result = None
         self.body = tk.Frame(self, bg=SURFACE, padx=28, pady=24)
         self.body.pack(fill="both")
-        tk.Label(self.body, text=title, bg=SURFACE, fg=TEXT, font=(FONT, 18, "bold")).pack(anchor="w")
+        tk.Label(self.body, text=title, bg=SURFACE, fg=TEXT, font=strong(18)).pack(anchor="w")
         if subtitle:
             tk.Label(self.body, text=subtitle, bg=SURFACE, fg=TEXT_2, font=(FONT, 10),
                      wraplength=380, justify="left").pack(anchor="w", pady=(2, 16))
@@ -330,6 +362,13 @@ class App(tk.Tk):
         self.title(f"Send Later for Outlook  ·  v{updater.VERSION}")
         self.geometry("1280x860")
         self.minsize(960, 640)
+        global STRONG
+        import tkinter.font as tkfont
+        if STRONG not in tkfont.families(self):
+            STRONG = None
+        self.settings = load_settings()
+        self.theme = self.settings.get("theme") or system_theme()
+        globals().update(THEMES[self.theme])
         apply_style(self)
         self.items, self.shelves = [], []
         self.row, self.col = 0, 0          # focused card
@@ -338,7 +377,7 @@ class App(tk.Tk):
         self.prev_focus = None
         self.awake = False
         self.after_done = "Do nothing"
-        self.message = "Arrow keys to move · Enter to schedule · R to rescan"
+        self.message = ""
         self.watched = {}                  # entry id -> (subject, when) of scheduled items
         self.hits = []                     # (x1, y1, x2, y2, row, col) for mouse clicks
         self.scroll = 0                    # vertical scroll of hero + shelves
@@ -353,7 +392,7 @@ class App(tk.Tk):
                         ("<Up>", lambda e: self.move(-1, 0)), ("<Down>", lambda e: self.move(1, 0)),
                         ("<Return>", lambda e: self.activate()), ("<space>", lambda e: self.activate()),
                         ("r", lambda e: self.rescan()), ("<F5>", lambda e: self.rescan()),
-                        ("a", lambda e: self.cycle_after())):
+                        ("a", lambda e: self.cycle_after()), ("t", lambda e: self.toggle_theme())):
             self.bind(key, fn)
 
         self.rescan()
@@ -413,6 +452,15 @@ class App(tk.Tk):
         self.draw()
         if self.focus_t < 1.0:
             self.after(16, self.animate)
+
+    def toggle_theme(self):
+        self.theme = "light" if self.theme == "dark" else "dark"
+        globals().update(THEMES[self.theme])
+        self.settings["theme"] = self.theme
+        save_settings(self.settings)
+        apply_style(self)
+        self.c.config(bg=BG)
+        self.draw()
 
     def cycle_after(self):
         opts = ["Do nothing", "Sleep", "Shut down"]
@@ -508,13 +556,13 @@ class App(tk.Tk):
 
         sched = self.scheduled()
         ht = hero_top + sy
-        rounded(c, pad, ht, W - pad, ht + hero_h, 28, fill="#15151B", outline="")
+        rounded(c, pad, ht, W - pad, ht + hero_h, 20, fill=HERO, outline=LINE)
         if sched:
             nxt = sched[0]
-            c.create_text(pad + 48, ht + 44, text="Up next", fill=ACCENT_HOVER,
-                          font=(FONT, 11, "bold"), anchor="w")
+            c.create_text(pad + 48, ht + 44, text="Up next", fill=ACCENT_TEXT,
+                          font=strong(11), anchor="w")
             c.create_text(pad + 48, ht + 88, text=clip(nxt["subject"], 40), fill=TEXT,
-                          font=(FONT, 30, "bold"), anchor="w")
+                          font=strong(28), anchor="w")
             c.create_text(pad + 48, ht + 130, text=f"To {clip(nxt['to'], 60)}", fill=TEXT_2,
                           font=(FONT, 12), anchor="w")
             c.create_text(pad + 48, ht + 160, text=clip(nxt["body"], 80), fill=MUTED,
@@ -528,7 +576,7 @@ class App(tk.Tk):
                           fill=MUTED, font=(FONT, 10), anchor="e")
         else:
             c.create_text(pad + 48, ht + 96, text="Nothing scheduled", fill=TEXT,
-                          font=(FONT, 30, "bold"), anchor="w")
+                          font=strong(28), anchor="w")
             c.create_text(pad + 48, ht + 140,
                           text="Pick an email below and press Enter to choose when it sends",
                           fill=TEXT_2, font=(FONT, 12), anchor="w")
@@ -543,7 +591,7 @@ class App(tk.Tk):
             y = shelves_top + r * shelf_h + sy
             if y > H or y + shelf_h < 60:
                 continue
-            title = c.create_text(pad, y, text=name, fill=TEXT, font=(FONT, 13, "bold"), anchor="w")
+            title = c.create_text(pad, y, text=name, fill=TEXT, font=strong(13), anchor="w")
             c.create_text(c.bbox(title)[2] + 10, y + 1, text=str(len(rows)), fill=MUTED,
                           font=(FONT, 11), anchor="w")
             off = self.offsets.get(name, 0)
@@ -568,13 +616,37 @@ class App(tk.Tk):
 
         # top bar stays fixed above the scrolling content
         c.create_rectangle(0, 0, W, 76, fill=BG, outline="")
-        c.create_text(pad, 40, text="Send Later", fill=TEXT, font=(FONT, 15, "bold"), anchor="w")
-        c.create_text(W - pad, 40, text=now.strftime("%I:%M %p").lstrip("0"), fill=TEXT,
-                      font=(FONT, 15), anchor="e")
-        c.create_text(W - pad - 110, 40, text=f"After sending: {self.after_done}  (A)", fill=MUTED,
-                      font=(FONT, 10), anchor="e")
-        c.create_rectangle(0, H - 44, W, H, fill=BG, outline="")
-        c.create_text(pad, H - 22, text=self.message, fill=MUTED, font=(FONT, 10), anchor="w")
+        c.create_text(pad, 40, text="Send Later", fill=TEXT, font=strong(15), anchor="w")
+        x = c.bbox(c.create_text(W - pad, 40, text=now.strftime("%I:%M %p").lstrip("0"), fill=TEXT,
+                                 font=(FONT, 15), anchor="e"))[0] - 32
+        x = self.hint(x, 40, "T", "Light mode" if self.theme == "dark" else "Dark mode", right=True) - 24
+        self.hint(x, 40, "A", f"After sending: {self.after_done}", right=True)
+
+        # footer: remote-style key hints, then the latest message
+        c.create_rectangle(0, H - 48, W, H, fill=BG, outline="")
+        x = pad
+        for key, label in (("← →", "Move"), ("Enter", "Open"), ("R", "Rescan")):
+            x = self.hint(x, H - 24, key, label) + 24
+        if self.message:
+            c.create_text(W - pad, H - 24, text=self.message, fill=TEXT_2, font=(FONT, 10), anchor="e")
+
+    def hint(self, x, y, key, label, right=False):
+        """A keycap plus its label; returns the far x edge. Keycaps are this app's signature."""
+        c = self.c
+        if right:
+            t = c.create_text(x, y, text=label, fill=MUTED, font=(FONT, 10), anchor="e")
+            x = c.bbox(t)[0] - 8
+            k = c.create_text(x - 8, y, text=key, fill=TEXT_2, font=(FONT, 9), anchor="e")
+            bx = c.bbox(k)
+            box = rounded(c, bx[0] - 8, y - 11, x, y + 11, 6, fill=KEY, outline=LINE)
+            c.tag_raise(k)
+            return bx[0] - 8
+        k = c.create_text(x + 8, y, text=key, fill=TEXT_2, font=(FONT, 9), anchor="w")
+        bx = c.bbox(k)
+        rounded(c, x, y - 11, bx[2] + 8, y + 11, 6, fill=KEY, outline=LINE)
+        c.tag_raise(k)
+        t = c.create_text(bx[2] + 16, y, text=label, fill=MUTED, font=(FONT, 10), anchor="w")
+        return c.bbox(t)[2]
 
     def card(self, item, x, y, f):
         """Draw one email card; f is the focus amount 0..1 (zoom, lift and glow)."""
@@ -585,19 +657,19 @@ class App(tk.Tk):
         x1, y1, x2, y2 = cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2
         face = mix(CARD, CARD_FOCUS, f)
         if f > 0:
-            for k in range(5, 0, -1):  # glow
+            for k in range(5, 0, -1):  # soft neutral shadow under the lifted card
                 g = k * 3 * f
-                rounded(c, x1 - g, y1 - g + 8 * f, x2 + g, y2 + g + 8 * f, 20 + g,
-                        fill=mix(BG, "#33426E", (6 - k) / 10 * f), outline="")
-        rounded(c, x1, y1, x2, y2, 20, fill=face, outline=mix(CARD, "#9A9AAA", f), width=1)
+                rounded(c, x1 - g + 2, y1 - g + 12 * f, x2 + g - 2, y2 + g + 12 * f, 16 + g,
+                        fill=mix(BG, HALO, (6 - k) / 6 * f), outline="")
+        rounded(c, x1, y1, x2, y2, 16, fill=face, outline=mix(LINE, EDGE, f), width=1)
         p = 20 * s
         av = 40 * s
         color = AVATAR[sum(map(ord, item["to"] or "?")) % len(AVATAR)]
         c.create_oval(x1 + p, y1 + p, x1 + p + av, y1 + p + av, fill=color, outline="")
         c.create_text(x1 + p + av / 2, y1 + p + av / 2, text=initials(item["to"]), fill="#FFFFFF",
-                      font=(FONT, int(12 * s), "bold"))
+                      font=strong(int(12 * s)))
         c.create_text(x1 + p + av + 12, y1 + p + 10 * s, text=clip(item["subject"], 24), fill=TEXT,
-                      font=(FONT, int(12 * s), "bold"), anchor="w")
+                      font=strong(int(12 * s)), anchor="w")
         c.create_text(x1 + p + av + 12, y1 + p + 30 * s, text=clip(item["to"] or "No recipient", 30),
                       fill=TEXT_2, font=(FONT, int(10 * s)), anchor="w")
         c.create_text(x1 + p, y1 + p + av + 14 * s, text=clip(item["body"], 90) or "No message text",
@@ -605,13 +677,13 @@ class App(tk.Tk):
         if item["kind"] == "outbox" and item["when"]:
             foot, color = countdown(item["when"]), TEXT
         elif item["kind"] == "outbox":
-            foot, color = "In Outbox, not scheduled", "#E0A040"
+            foot, color = "In Outbox, not scheduled", WARN
         elif item["tagged"]:
-            foot, color = "Tagged Send Later", ACCENT_HOVER
+            foot, color = "Tagged Send Later", ACCENT_TEXT
         else:
             foot, color = item["account"], MUTED
         c.create_text(x1 + p, y2 - 22 * s, text=clip(foot, 34), fill=color,
-                      font=(FONT, int(10 * s), "bold" if item["when"] else "normal"), anchor="w")
+                      font=strong(int(10 * s)) if item["when"] else (FONT, int(10 * s)), anchor="w")
 
     # ---- background: keep awake, notice sends
     def watch(self):
