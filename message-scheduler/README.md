@@ -1,16 +1,13 @@
-# Message Scheduler (Windows)
+# Send Later for Outlook (Windows)
 
-Schedule Teams chat messages, Teams channel posts and Outlook emails to send while you're away.
+Schedule emails you've already written in Outlook, like iMessage "Send Later".
 
-## Get the exe
-GitHub → Actions → "Build Message Scheduler exe" → latest run → download **MessageScheduler** artifact → unzip → run `MessageScheduler.exe`.
+1. Write your email in **classic Outlook** and close it, so it's saved in **Drafts**.
+2. Open `SendLater.exe`, pick the draft(s), click **Send Later…**.
+3. Pick a quick time (In 1 hour, Tonight, Tomorrow 8 AM, Monday 8 AM) or a custom date and time.
+4. Leave Outlook and the app open, PC logged in. The app keeps the PC awake and stops the idle lock until everything sends.
+5. Optional: sleep or shut down once everything has sent.
 
-## Before you leave
-1. Open Teams (and Outlook, for email) and stay signed in.
-2. Add your messages, then click **Send now (test)** once with a message to yourself.
-3. If the test doesn't send, use **Settings → Record mouse positions** (Chat box / Chat Send, or Channel 'Start a post' / Channel Send) and test again.
-4. Leave the app open and the PC logged in. Don't lock it (Win+L) — clicks can't reach a locked screen.
-5. Pick what happens after everything is sent: do nothing, sleep, or shut down.
-
-Logs and screenshots: `%APPDATA%\MessageScheduler`.
-Channel posts need the channel link (… next to channel → Get link to channel) and a recorded "Start a post" position.
+Times use your Windows clock. Cancel moves an email back to Drafts.
+The new Outlook app isn't supported (no automation); use classic Outlook, or the new Outlook's own "Schedule send".
+Log: `%APPDATA%\SendLater\log.txt`.

@@ -1,4 +1,4 @@
-name: Build Message Scheduler exe
+name: Build Send Later exe
 
 on:
   push:
@@ -18,8 +18,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r message-scheduler/requirements.txt pyinstaller
       - name: Build exe
-        run: pyinstaller --onefile --windowed --name MessageScheduler message-scheduler/message_scheduler.py
+        run: pyinstaller --onefile --windowed --name SendLater message-scheduler/message_scheduler.py
       - uses: actions/upload-artifact@v4
         with:
-          name: MessageScheduler
-          path: dist/MessageScheduler.exe
+          name: SendLater
+          path: dist/SendLater.exe
