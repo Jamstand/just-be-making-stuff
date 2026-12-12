@@ -376,6 +376,85 @@ class Sheet(tk.Toplevel):
         self.destroy()
 
 
+class Wheel(tk.Canvas):
+    """iOS-style scroll wheel: drag, mouse wheel, click or arrow keys; snaps to the centre row."""
+    ROW, SHOW = 36, 5
+
+    def __init__(self, parent, values, index, width, on_change):
+        super().__init__(parent, width=width, height=self.ROW * self.SHOW, bg=SURFACE,
+                         highlightthickness=0, takefocus=1, cursor="sb_v_double_arrow")
+        self.values, self.index, self.pos, self.w = values, index, float(index), width
+        self.on_change, self.drag_y, self.dragged, self.anim = on_change, None, False, None
+        self.bind("<MouseWheel>", lambda e: self.step(-1 if e.delta > 0 else 1))
+        self.bind("<Button-4>", lambda e: self.step(-1))
+        self.bind("<Button-5>", lambda e: self.step(1))
+        self.bind("<ButtonPress-1>", self.press)
+        self.bind("<B1-Motion>", self.motion)
+        self.bind("<ButtonRelease-1>", self.release)
+        self.bind("<Up>", lambda e: (self.step(-1), "break")[1])
+        self.bind("<Down>", lambda e: (self.step(1), "break")[1])
+        self.bind("<Left>", lambda e: (self.tk_focusPrev().focus_set(), "break")[1])
+        self.bind("<Right>", lambda e: (self.tk_focusNext().focus_set(), "break")[1])
+        self.bind("<FocusIn>", lambda e: self.draw())
+        self.bind("<FocusOut>", lambda e: self.draw())
+        self.draw()
+
+    def draw(self):
+        self.delete("all")
+        H, R = self.ROW * self.SHOW, self.ROW
+        mid = H / 2
+        focus = self.focus_get() is self
+        rounded(self, 2, mid - R / 2, self.w - 2, mid + R / 2, 10, fill=SELECT,
+                outline=ACCENT if focus else "", width=1)
+        first = max(0, int(self.pos) - 3)
+        for i in range(first, min(len(self.values), int(self.pos) + 4)):
+            d = i - self.pos
+            y = mid + d * R
+            fade = min(abs(d) * 0.32, 0.8)
+            self.create_text(self.w / 2, y, text=self.values[i], fill=mix(TEXT, SURFACE, fade),
+                             font=strong(13) if abs(d) < 0.5 else (FONT, 12))
+
+    def set_index(self, i):
+        i = max(0, min(len(self.values) - 1, i))
+        changed = i != self.index
+        self.index = i
+        if changed:
+            self.on_change()
+        self.glide()
+
+    def step(self, n):
+        self.set_index(self.index + n)
+
+    def glide(self):
+        if self.anim:
+            self.after_cancel(self.anim)
+        self.pos += (self.index - self.pos) * 0.35
+        if abs(self.index - self.pos) < 0.01:
+            self.pos = float(self.index)
+            self.anim = None
+        else:
+            self.anim = self.after(16, self.glide)
+        self.draw()
+
+    def press(self, e):
+        self.focus_set()
+        self.drag_y, self.dragged = e.y, False
+
+    def motion(self, e):
+        dy = e.y - self.drag_y
+        if abs(dy) > 3:
+            self.dragged = True
+        self.drag_y = e.y
+        self.pos = max(0.0, min(len(self.values) - 1.0, self.pos - dy / self.ROW))
+        self.draw()
+
+    def release(self, e):
+        if self.dragged:
+            self.set_index(round(self.pos))
+        else:  # click a row to jump to it
+            self.set_index(self.index + round((e.y - self.ROW * self.SHOW / 2) / self.ROW))
+
+
 class SendLaterDialog(Sheet):
     """iMessage-style picker: quick choices plus a custom date and time."""
 
@@ -393,28 +472,34 @@ class SendLaterDialog(Sheet):
                 row = self.option(label, nice_time(t), t.replace(second=0, microsecond=0))
                 first = first or row
 
-        tk.Frame(self.body, bg=LINE, height=1).pack(fill="x", pady=16)
-        tk.Label(self.body, text="Custom Time", bg=SURFACE, fg=TEXT_2,
-                 font=(FONT, 10)).pack(anchor="w", pady=(0, 8))
-        pick = tk.Frame(self.body, bg=SURFACE)
-        pick.pack(anchor="w")
-        start = now + dt.timedelta(hours=1)
+        tk.Frame(self.body, bg=LINE, height=1).pack(fill="x", pady=(16, 8))
+
+        # Custom Time: a row that drops down an iOS-style scroll wheel
+        start = (now + dt.timedelta(hours=1)).replace(second=0, microsecond=0)
         self.days = [now.date() + dt.timedelta(days=i) for i in range(60)]
-        self.day_cb = ttk.Combobox(pick, state="readonly", width=13, values=[
-            ("Today" if i == 0 else "Tomorrow" if i == 1 else d.strftime("%a, %b %d"))
-            for i, d in enumerate(self.days)])
-        self.day_cb.current(0 if start.date() == now.date() else 1)
-        self.day_cb.pack(side="left")
-        self.hour = ttk.Spinbox(pick, from_=1, to=12, width=3, wrap=True, format="%02.0f")
-        self.hour.set(f"{start.hour % 12 or 12:02d}")
-        self.hour.pack(side="left", padx=(8, 0))
-        tk.Label(pick, text=":", bg=SURFACE, fg=TEXT_2, font=(FONT, 11)).pack(side="left", padx=2)
-        self.minute = ttk.Spinbox(pick, from_=0, to=55, increment=5, width=3, wrap=True, format="%02.0f")
-        self.minute.set(f"{(start.minute // 5) * 5:02d}")
-        self.minute.pack(side="left")
-        self.ampm = ttk.Combobox(pick, state="readonly", width=4, values=["AM", "PM"])
-        self.ampm.set("PM" if start.hour >= 12 else "AM")
-        self.ampm.pack(side="left", padx=(8, 0))
+        row = tk.Frame(self.body, bg=SURFACE, cursor="hand2", takefocus=1)
+        row.pack(fill="x")
+        tk.Label(row, text="Custom Time", bg=SURFACE, fg=TEXT, font=(FONT, 11), pady=10, padx=10).pack(side="left")
+        self.summary = tk.Label(row, text="", bg=SURFACE, fg=ACCENT_TEXT, font=(FONT, 10), pady=10, padx=10)
+        self.summary.pack(side="right")
+        for w in (row, *row.winfo_children()):
+            w.bind("<Button-1>", lambda e: self.toggle_wheels())
+        row.bind("<Return>", lambda e: self.toggle_wheels())
+        row.bind("<FocusIn>", lambda e: [x.config(bg=SELECT) for x in (row, *row.winfo_children())])
+        row.bind("<FocusOut>", lambda e: [x.config(bg=SURFACE) for x in (row, *row.winfo_children())])
+
+        self.wheel_box = tk.Frame(self.body, bg=SURFACE)
+        days = ["Today" if i == 0 else "Tomorrow" if i == 1 else d.strftime("%a, %b %d").replace(" 0", " ")
+                for i, d in enumerate(self.days)]
+        self.w_day = Wheel(self.wheel_box, days, (start.date() - now.date()).days, 150, self.changed)
+        self.w_hour = Wheel(self.wheel_box, [str(h) for h in range(1, 13)], (start.hour % 12 or 12) - 1, 56,
+                            self.changed)
+        self.w_min = Wheel(self.wheel_box, [f"{m:02d}" for m in range(60)], start.minute, 56, self.changed)
+        self.w_ampm = Wheel(self.wheel_box, ["AM", "PM"], 1 if start.hour >= 12 else 0, 56, self.changed)
+        for w in (self.w_day, self.w_hour, self.w_min, self.w_ampm):
+            w.pack(side="left", padx=2)
+        self.wheels_open = False
+        self.changed()
 
         actions = tk.Frame(self.body, bg=SURFACE)
         actions.pack(fill="x", pady=(24, 0))
@@ -425,13 +510,28 @@ class SendLaterDialog(Sheet):
         if first:
             self.after(50, first.focus_set)
 
+    def toggle_wheels(self):
+        if self.wheels_open:
+            self.wheel_box.pack_forget()
+        else:
+            self.wheel_box.pack(after=self.summary.master, pady=(4, 0))
+            self.w_day.focus_set()
+        self.wheels_open = not self.wheels_open
+        self.summary.config(text=self.summary_text())
+
+    def value(self):
+        h = (self.w_hour.index + 1) % 12 + (12 if self.w_ampm.index == 1 else 0)
+        return dt.datetime.combine(self.days[self.w_day.index], dt.time(h, self.w_min.index))
+
+    def summary_text(self):
+        return nice_time(self.value()) + ("  ▴" if self.wheels_open else "  ▾")
+
+    def changed(self):
+        if hasattr(self, "summary"):
+            self.summary.config(text=self.summary_text())
+
     def custom(self):
-        try:
-            h = int(self.hour.get()) % 12 + (12 if self.ampm.get() == "PM" else 0)
-            t = dt.datetime.combine(self.days[self.day_cb.current()], dt.time(h, int(self.minute.get())))
-        except ValueError:
-            messagebox.showerror("Choose a Valid Time", "That time doesn't exist", parent=self)
-            return
+        t = self.value()
         if t <= dt.datetime.now():
             messagebox.showerror("Choose a Later Time", "That time has already passed", parent=self)
             return
