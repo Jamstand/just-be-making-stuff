@@ -1,15 +1,21 @@
 # Send Later for Outlook (Windows)
 
-Schedule emails you've already written in Outlook, like iMessage "Send Later".
+Finds every email waiting to be sent in classic Outlook and schedules it, like iMessage "Send Later".
 
-1. Write your email in **classic Outlook** and close it, so it's saved in **Drafts**.
-2. Open `SendLater.exe`, pick the draft(s), click **Send Later…**.
-3. Pick a quick time (In 1 hour, Tonight, Tomorrow 8 AM, Monday 8 AM) or a custom date and time.
-4. Leave Outlook and the app open, PC logged in. The app keeps the PC awake and stops the idle lock until everything sends.
-5. Optional: sleep or shut down once everything has sent.
+## What it scans (all Outlook accounts, on open and when you press R)
+- **Scheduled**: Outbox emails with a send time, with a live countdown
+- **Tagged Send Later**: drafts with the "Send Later" category or a follow-up flag
+- **Outbox**: emails stuck in the Outbox with no send time
+- **Drafts**: everything else you've written but not sent
 
-Times use your Windows clock. Cancel moves an email back to Drafts.
-The new Outlook app isn't supported (no automation); use classic Outlook, or the new Outlook's own "Schedule send".
-Log: `%APPDATA%\SendLater\log.txt`.
+## Using it
+- Arrow keys move between cards, Enter opens the card, R rescans, A changes what happens after sending
+- Mouse works too: click to select, double-click to open
+- Enter on a draft opens the Send Later picker (In 1 hour, Tonight, Tomorrow morning, Monday morning, or any date and time)
+- Enter on a scheduled email: change time, move back to Drafts, or send now
 
+Outlook holds scheduled emails in the Outbox until their time. Keep Outlook and this app open and the PC logged in; the app keeps the PC awake and unlocked until everything has sent.
+The new Outlook app isn't supported (no automation); use classic Outlook.
 
+## Updates
+Every copy checks GitHub Releases on start and every 6 hours and updates itself. Latest: https://github.com/Jamstand/just-be-making-stuff/releases
