@@ -1,0 +1,11 @@
+name = "keepsake"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "keepsake"
+
+# Secrets (set with `npx wrangler secret put NAME`):
+#   TOKEN_SECRET  - long random string used to sign login tokens
+#   INVITE_CODE   - code required to create an account (stops strangers using your bucket)

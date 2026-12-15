@@ -1,0 +1,31 @@
+name: Keepsake
+options:
+  bundleIdPrefix: com.keepsake
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Keepsake:
+    type: application
+    platform: iOS
+    sources: [Keepsake]
+    info:
+      path: Keepsake/Info.plist
+      properties:
+        CFBundleDisplayName: Keepsake
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSCameraUsageDescription: Take photos and videos to store in Keepsake.
+        NSMicrophoneUsageDescription: Record sound with your videos.
+        NSPhotoLibraryUsageDescription: Choose photos and videos to store in Keepsake.
+        NSFaceIDUsageDescription: Unlock Keepsake with Face ID.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.keepsake.app
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
