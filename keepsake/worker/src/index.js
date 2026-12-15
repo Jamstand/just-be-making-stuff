@@ -122,12 +122,13 @@ async function handle(req, env) {
   if (am) {
     const file = decodeURIComponent(am[1]);
     if (!APP_FILE_RE.test(file)) throw new HttpError(400, "Bad file name");
-    if (req.method === "GET") {
+    if (req.method === "GET" || req.method === "HEAD") {
       const obj = await env.BUCKET.get(`app/${file}`);
       if (!obj) throw new HttpError(404, "Not found");
       const ext = file.split(".").pop();
-      return new Response(obj.body, { headers: {
+      return new Response(req.method === "HEAD" ? null : obj.body, { headers: {
         "content-type": APP_TYPES[ext] || "application/octet-stream",
+        "content-length": String(obj.size),
         "cache-control": "no-cache",
         ...(ext === "ipa" ? { "content-disposition": `attachment; filename="${file}"` } : {}),
       } });
