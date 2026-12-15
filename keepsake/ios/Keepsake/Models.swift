@@ -20,7 +20,11 @@ struct Item: Codable, Identifiable, Hashable {
     var created: Date
     var ext: String
     var albums: [String]
+    /// SHA-256 of the original file, used to skip duplicates. Stored only inside the encrypted index.
+    var hash: String? = nil
 }
+
+enum AddOutcome { case added, duplicate, addedToAlbum, failed }
 
 /// The encrypted catalogue stored on the server as the object "index".
 struct LibraryIndex: Codable {

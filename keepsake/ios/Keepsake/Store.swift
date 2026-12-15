@@ -19,6 +19,8 @@ final class Store: ObservableObject {
     @Published var index = LibraryIndex()
     @Published var status: String?
     @Published var errorMessage: String?
+    @Published var notice: String?
+    private var backfilling = false
 
     private var api: API?
     private var key: SymmetricKey?
@@ -139,6 +141,7 @@ final class Store: ObservableObject {
             } else {
                 index = LibraryIndex()
             }
+            Task { await backfillHashes() }
         } catch {
             errorMessage = "Couldn't load library: \(error.localizedDescription)"
             if error.localizedDescription.contains("sign in") || error.localizedDescription.contains("Bad token") {
@@ -282,36 +285,79 @@ final class Store: ObservableObject {
 
     // MARK: - Adding media
 
-    func addPhoto(_ data: Data, ext: String, album: String?) async {
-        await add(kind: .photo, ext: ext, album: album) {
-            (data, Thumbnails.image(data))
-        }
+    @discardableResult
+    func addPhoto(_ data: Data, ext: String, album: String?) async -> AddOutcome {
+        await add(kind: .photo, ext: ext, album: album, data: { data }, thumb: { _ in Thumbnails.image(data) })
     }
 
-    func addVideo(at url: URL, album: String?) async {
-        await add(kind: .video, ext: url.pathExtension.isEmpty ? "mov" : url.pathExtension.lowercased(), album: album) {
-            let data = try Data(contentsOf: url)
-            let thumb = await Thumbnails.video(url)
-            try? FileManager.default.removeItem(at: url)
-            return (data, thumb)
-        }
+    @discardableResult
+    func addVideo(at url: URL, album: String?) async -> AddOutcome {
+        defer { try? FileManager.default.removeItem(at: url) }
+        return await add(kind: .video, ext: url.pathExtension.isEmpty ? "mov" : url.pathExtension.lowercased(), album: album,
+                         data: { try Data(contentsOf: url) }, thumb: { _ in await Thumbnails.video(url) })
     }
 
-    private func add(kind: MediaKind, ext: String, album: String?, load: () async throws -> (Data, Data?)) async {
-        status = "Encrypting & uploading…"
-        defer { status = nil }
+    static func fingerprint(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func add(kind: MediaKind, ext: String, album: String?,
+                     data loadData: () async throws -> Data,
+                     thumb makeThumb: (Data) async -> Data?) async -> AddOutcome {
+        let previous = status
+        if previous == nil { status = "Encrypting & uploading…" }
+        defer { if previous == nil { status = nil } }
         do {
-            let (data, thumb) = try await load()
+            let data = try await loadData()
+            let hash = Self.fingerprint(data)
+            // Already in this vault? Don't upload a second copy.
+            if let i = index.items.firstIndex(where: { $0.hash == hash }) {
+                if let album, !index.items[i].albums.contains(album) {
+                    index.items[i].albums.append(album)
+                    try await saveIndex()
+                    return .addedToAlbum
+                }
+                return .duplicate
+            }
             if data.count > Self.maxUploadBytes {
                 throw KError("This file is \(data.count / 1_048_576) MB. The limit is 95 MB per item.")
             }
+            let thumb = await makeThumb(data)
             let id = UUID().uuidString.lowercased()
             try await putBlob("m-\(id)", data)
             if let thumb { try await putBlob("t-\(id)", thumb) }
-            index.items.insert(Item(id: id, kind: kind, created: Date(), ext: ext, albums: album.map { [$0] } ?? []), at: 0)
+            index.items.insert(Item(id: id, kind: kind, created: Date(), ext: ext, albums: album.map { [$0] } ?? [], hash: hash), at: 0)
             try await saveIndex()
+            return .added
         } catch {
             errorMessage = error.localizedDescription
+            return .failed
+        }
+    }
+
+    /// Items added before duplicate detection existed have no fingerprint yet: work them out once.
+    private func backfillHashes() async {
+        guard !backfilling else { return }
+        backfilling = true
+        defer { backfilling = false }
+        let modeAtStart = mode
+        var found: [String: String] = [:]
+        for item in index.items where item.hash == nil {
+            guard mode == modeAtStart, let data = try? await getBlob("m-\(item.id)") else { continue }
+            found[item.id] = Self.fingerprint(data)
+        }
+        guard !found.isEmpty, mode == modeAtStart else { return }
+        for i in index.items.indices {
+            if let h = found[index.items[i].id] { index.items[i].hash = h }
+        }
+        try? await saveIndex()
+    }
+
+    func showNotice(_ text: String) {
+        notice = text
+        Task {
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if notice == text { notice = nil }
         }
     }
 

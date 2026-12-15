@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var updater: Updater
     @State private var showSettings = false
     @State private var newAlbumName = ""
     @State private var showNewAlbum = false
@@ -46,6 +47,8 @@ struct LibraryView: View {
                 Button("Cancel", role: .cancel) { pin = "" }
             }
             .safeAreaInset(edge: .bottom) { StatusBanner() }
+            .safeAreaInset(edge: .top) { UpdateBanner() }
+            .task { await updater.check(server: store.savedServer) }
         }
     }
 
@@ -203,6 +206,10 @@ struct StatusBanner: View {
     @EnvironmentObject var store: Store
     var body: some View {
         VStack(spacing: 6) {
+            if let n = store.notice, store.status == nil {
+                Text(n).font(.footnote).padding(10).background(.thinMaterial, in: Capsule())
+                    .onTapGesture { store.notice = nil }
+            }
             if let s = store.status {
                 HStack { ProgressView(); Text(s).font(.footnote) }
                     .padding(10).background(.thinMaterial, in: Capsule())
@@ -247,8 +254,10 @@ struct AddMenu: View {
                 showCamera = false
                 Task {
                     switch result {
-                    case .photo(let data): await store.addPhoto(data, ext: "jpg", album: albumID)
-                    case .video(let url): await store.addVideo(at: url, album: albumID)
+                    case .photo(let data):
+                        if await store.addPhoto(data, ext: "jpg", album: albumID) == .duplicate { store.showNotice("Already in your vault") }
+                    case .video(let url):
+                        if await store.addVideo(at: url, album: albumID) == .duplicate { store.showNotice("Already in your vault") }
                     case .cancelled: break
                     }
                 }
@@ -258,22 +267,35 @@ struct AddMenu: View {
     }
 
     private func importPicks(_ items: [PhotosPickerItem]) async {
+        var added = 0, skipped = 0, toAlbum = 0, failed = 0
         for (n, pick) in items.enumerated() {
             store.status = "Importing \(n + 1) of \(items.count)…"
+            var outcome = AddOutcome.failed
             do {
                 if pick.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
                     if let movie = try await pick.loadTransferable(type: Movie.self) {
-                        await store.addVideo(at: movie.url, album: albumID)
+                        outcome = await store.addVideo(at: movie.url, album: albumID)
                     }
                 } else if let data = try await pick.loadTransferable(type: Data.self) {
                     let ext = pick.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
-                    await store.addPhoto(data, ext: ext, album: albumID)
+                    outcome = await store.addPhoto(data, ext: ext, album: albumID)
                 }
             } catch {
                 store.errorMessage = error.localizedDescription
             }
+            switch outcome {
+            case .added: added += 1
+            case .duplicate: skipped += 1
+            case .addedToAlbum: toAlbum += 1
+            case .failed: failed += 1
+            }
         }
         store.status = nil
+        var parts = ["Added \(added)"]
+        if skipped > 0 { parts.append("skipped \(skipped) duplicate\(skipped == 1 ? "" : "s")") }
+        if toAlbum > 0 { parts.append("\(toAlbum) already saved, added to this album") }
+        if failed > 0 { parts.append("\(failed) failed") }
+        store.showNotice(parts.joined(separator: " · "))
     }
 }
 

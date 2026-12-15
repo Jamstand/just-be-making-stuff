@@ -4,6 +4,7 @@ import SwiftUI
 struct KeepsakeApp: App {
     @StateObject private var store = Store()
     @StateObject private var lock = AppLock()
+    @StateObject private var updater = Updater()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -24,7 +25,11 @@ struct KeepsakeApp: App {
             }
             .environmentObject(store)
             .environmentObject(lock)
+            .environmentObject(updater)
             .onChange(of: scenePhase) { phase in
+                if phase == .active, store.signedIn {
+                    Task { await updater.check(server: store.savedServer) }
+                }
                 if phase == .background {
                     lock.locked = true
                     store.didLock()

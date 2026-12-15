@@ -7,6 +7,11 @@ struct SettingsView: View {
     @State private var confirmSignOut = false
     @State private var showDecoy = false
     @State private var showPin = false
+    @State private var checking = false
+    @State private var upToDate = false
+    @State private var copied = false
+    @EnvironmentObject var updater: Updater
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
@@ -55,6 +60,25 @@ struct SettingsView: View {
                         Text("A wrong password on the lock screen silently takes a front-camera photo and saves it to the “Intruders” album. iOS still shows its green camera dot.")
                     }
                 }
+
+                Section {
+                    LabeledContent("Version", value: "\(Updater.currentVersion) (\(Updater.currentBuild))")
+                    if let a = updater.available {
+                        Button("Download update \(a.version)") { if let u = URL(string: a.url) { openURL(u) } }
+                    } else {
+                        Button(checking ? "Checking…" : "Check for updates") {
+                            checking = true
+                            Task { await updater.check(server: store.savedServer); checking = false
+                                if updater.available == nil && !updater.lastCheckFailed { upToDate = true } }
+                        }
+                        if upToDate { Text("You're up to date").foregroundStyle(.secondary) }
+                    }
+                    Button("Copy FlareStore source URL") {
+                        UIPasteboard.general.string = Updater.sourceURL(server: store.savedServer)
+                        copied = true
+                    }
+                    if copied { Text("Copied. In FlareStore, add it as a source/repo.").font(.footnote).foregroundStyle(.secondary) }
+                } header: { Text("Updates") }
 
                 Section {
                     Text("Everything is encrypted on this phone before upload. If you delete the app, reinstall it and sign in to get everything back.")

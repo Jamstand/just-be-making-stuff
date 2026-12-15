@@ -50,6 +50,42 @@ function requireFields(b, ...names) {
   for (const n of names) if (typeof b[n] !== "string" || !b[n]) throw new HttpError(400, `Missing ${n}`);
 }
 
+
+// ---- App updates: public downloads + uploads from this repo's GitHub Actions (OIDC, no secrets) ----
+const APP_FILE_RE = /^[A-Za-z0-9._-]{1,64}$/;
+const UPLOAD_REPO = "Jamstand/just-be-making-stuff";
+const OIDC_ISSUER = "https://token.actions.githubusercontent.com";
+
+function b64urlToBytes(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+}
+
+async function verifyGithubOIDC(req) {
+  const m = /^Bearer (.+)$/.exec(req.headers.get("authorization") || "");
+  if (!m) throw new HttpError(401, "Missing token");
+  const [h, p, sig] = m[1].split(".");
+  if (!h || !p || !sig) throw new HttpError(401, "Bad token");
+  let header, claims;
+  try {
+    header = JSON.parse(new TextDecoder().decode(b64urlToBytes(h)));
+    claims = JSON.parse(new TextDecoder().decode(b64urlToBytes(p)));
+  } catch { throw new HttpError(401, "Bad token"); }
+  if (header.alg !== "RS256") throw new HttpError(401, "Bad token");
+  const jwks = await (await fetch(`${OIDC_ISSUER}/.well-known/jwks`)).json();
+  const jwk = jwks.keys.find((k) => k.kid === header.kid);
+  if (!jwk) throw new HttpError(401, "Unknown key");
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlToBytes(sig), enc.encode(`${h}.${p}`));
+  const now = Date.now() / 1000;
+  if (!ok || claims.iss !== OIDC_ISSUER || claims.aud !== "keepsake" || claims.repository !== UPLOAD_REPO || !(claims.exp > now)) {
+    throw new HttpError(403, "Upload not allowed");
+  }
+}
+
+const APP_TYPES = { ipa: "application/octet-stream", json: "application/json", png: "image/png" };
+
 async function handle(req, env) {
   if (!env.TOKEN_SECRET || !env.INVITE_CODE) throw new HttpError(500, "Server not configured: set TOKEN_SECRET and INVITE_CODE");
   const url = new URL(req.url);
@@ -79,6 +115,28 @@ async function handle(req, env) {
     const ok = record && safeEqual(await sha256(record.salt + b.authKey), record.hash);
     if (!ok) throw new HttpError(401, "Wrong email or password");
     return json({ token: await makeToken(env, uid), wrappedKey: record.wrappedKey });
+  }
+
+
+  const am = /^\/app\/(.+)$/.exec(path);
+  if (am) {
+    const file = decodeURIComponent(am[1]);
+    if (!APP_FILE_RE.test(file)) throw new HttpError(400, "Bad file name");
+    if (req.method === "GET") {
+      const obj = await env.BUCKET.get(`app/${file}`);
+      if (!obj) throw new HttpError(404, "Not found");
+      const ext = file.split(".").pop();
+      return new Response(obj.body, { headers: {
+        "content-type": APP_TYPES[ext] || "application/octet-stream",
+        "cache-control": "no-cache",
+        ...(ext === "ipa" ? { "content-disposition": `attachment; filename="${file}"` } : {}),
+      } });
+    }
+    if (req.method === "PUT") {
+      await verifyGithubOIDC(req);
+      await env.BUCKET.put(`app/${file}`, req.body);
+      return json({ ok: true });
+    }
   }
 
   const om = /^\/o\/(.+)$/.exec(path);

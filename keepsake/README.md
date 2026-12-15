@@ -49,6 +49,20 @@ Install `Keepsake.ipa` with FlareStore. The IPA is unsigned; FlareStore signs it
 
 **After reinstalling:** choose **Sign in** and enter the same server URL, email and password. Your library downloads again.
 
+## Updates
+
+Every build is published to your server automatically:
+
+- **In the app:** when a newer build exists, a banner says "Update available". Tap **Get** to download the new .ipa and open it in FlareStore.
+- **FlareStore source:** in Keepsake, go to **Settings → Copy FlareStore source URL** and add that URL as a source/repo in FlareStore so it can update the app itself. The URL is `https://keepsake.joshiott05.workers.dev/app/source.json` (AltStore source format).
+- Latest .ipa: `https://keepsake.joshiott05.workers.dev/app/Keepsake.ipa`
+
+Uploads are accepted only from this repo's GitHub Actions. The server checks GitHub's signed OIDC token, so no secret is stored.
+
+## Duplicates
+
+Each item's SHA-256 fingerprint is stored in the encrypted index. Adding an exact copy is skipped, or added to the album if you're inside one, and the app shows a summary.
+
 ## How it works
 
 | Piece | What it does |
