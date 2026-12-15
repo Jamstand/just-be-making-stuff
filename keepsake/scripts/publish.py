@@ -5,17 +5,18 @@ import json, os, sys, urllib.request, datetime
 
 server, ipa, icon, build, version, notes = sys.argv[1:7]
 token = os.environ["OIDC_TOKEN"]
+UA = {"User-Agent": "keepsake-publisher/1.0"}  # Cloudflare blocks Python's default user agent (error 1010)
 build = int(build)
 
 def put(name, data, ctype):
     req = urllib.request.Request(f"{server}/app/{name}", data=data, method="PUT",
-                                 headers={"Authorization": f"Bearer {token}", "Content-Type": ctype})
+                                 headers={**UA, "Authorization": f"Bearer {token}", "Content-Type": ctype})
     with urllib.request.urlopen(req) as r:
         print(name, r.status)
 
 def get_json(name):
     try:
-        with urllib.request.urlopen(f"{server}/app/{name}") as r:
+        with urllib.request.urlopen(urllib.request.Request(f"{server}/app/{name}", headers=UA)) as r:
             return json.load(r)
     except Exception:
         return None
