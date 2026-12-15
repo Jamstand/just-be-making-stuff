@@ -5,7 +5,10 @@ Delete the app, reinstall it, sign in with the same email and password, and ever
 
 - Import from your Photos library (multi-select) or take new photos and videos with the camera
 - Albums: create, rename, delete, add or remove items
-- Face ID / Touch ID / passcode lock (Settings → Lock)
+- **Vault lock:** locks the moment you leave the app; unlock with your password or Face ID. The app-switcher preview is covered.
+- **Hidden albums:** set a PIN in Settings, then hide albums from their ⋯ menu. Long-press the “Albums” heading for a second and enter the PIN to show them.
+- **Decoy password:** a second password opens a separate, harmless vault. Vault settings never appear inside it.
+- **Intruder photos:** a wrong password on the lock screen silently takes a front-camera photo and saves it to an “Intruders” album (iOS still shows its green camera dot).
 - **End-to-end encrypted.** Files are encrypted (AES-256-GCM) on the phone before upload. The server never
   sees your password or your photos. ⚠️ If you forget your password, your photos **can't be recovered**.
 - Limit: 95 MB per item (Cloudflare's upload limit). Long 4K videos may be too big.

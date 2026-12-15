@@ -7,6 +7,8 @@ struct LibraryView: View {
     @State private var showSettings = false
     @State private var newAlbumName = ""
     @State private var showNewAlbum = false
+    @State private var showReveal = false
+    @State private var pin = ""
 
     var body: some View {
         NavigationStack {
@@ -14,10 +16,10 @@ struct LibraryView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     albumsRow
                     Text("All").font(.title3.bold()).padding(.horizontal)
-                    if store.index.items.isEmpty {
+                    if store.visibleItems.isEmpty {
                         ContentUnavailable(text: "No photos yet. Tap + to add from your library or camera.")
                     } else {
-                        MediaGrid(items: store.index.items)
+                        MediaGrid(items: store.visibleItems)
                     }
                 }
                 .padding(.vertical)
@@ -38,6 +40,11 @@ struct LibraryView: View {
                 Button("Create") { let n = newAlbumName; newAlbumName = ""; Task { await store.createAlbum(n) } }
                 Button("Cancel", role: .cancel) { newAlbumName = "" }
             }
+            .alert("Enter PIN", isPresented: $showReveal) {
+                SecureField("PIN", text: $pin).keyboardType(.numberPad)
+                Button("OK") { _ = store.revealHidden(pin: pin); pin = "" }
+                Button("Cancel", role: .cancel) { pin = "" }
+            }
             .safeAreaInset(edge: .bottom) { StatusBanner() }
         }
     }
@@ -46,16 +53,23 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Albums").font(.title3.bold())
+                    // Secret gesture: long-press to reveal hidden albums.
+                    .onLongPressGesture(minimumDuration: 1) {
+                        if store.showHidden { store.showHidden = false } else { showReveal = true }
+                    }
+                if store.showHidden {
+                    Image(systemName: "eye").foregroundStyle(.secondary).font(.footnote)
+                }
                 Spacer()
                 Button { showNewAlbum = true } label: { Label("New", systemImage: "plus") }
             }
             .padding(.horizontal)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
-                    if store.index.albums.isEmpty {
+                    if store.visibleAlbums.isEmpty {
                         Text("No albums yet").foregroundStyle(.secondary).padding(.vertical, 30)
                     }
-                    ForEach(store.index.albums) { album in
+                    ForEach(store.visibleAlbums) { album in
                         NavigationLink(value: album) { AlbumCard(album: album) }.buttonStyle(.plain)
                     }
                 }
@@ -111,6 +125,11 @@ struct AlbumView: View {
             ToolbarItemGroup(placement: .navigationBarTrailing) {
                 Menu {
                     Button("Rename") { newName = album?.name ?? ""; renaming = true }
+                    if store.mode == .real, store.hasHiddenPin, let album {
+                        Button(album.isHidden ? "Unhide album" : "Hide album") {
+                            Task { await store.setHidden(album, !album.isHidden) }
+                        }
+                    }
                     Button("Delete album", role: .destructive) { confirmDelete = true }
                 } label: { Image(systemName: "ellipsis.circle") }
                 AddMenu(albumID: albumID)

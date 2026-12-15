@@ -1,17 +1,16 @@
 import SwiftUI
 import LocalAuthentication
 
+/// The vault is always locked when the app opens or goes to the background.
 @MainActor
 final class AppLock: ObservableObject {
-    @Published var enabled: Bool {
-        didSet { UserDefaults.standard.set(enabled, forKey: "lockEnabled") }
+    @Published var locked = true
+    @Published var faceIDEnabled: Bool {
+        didSet { UserDefaults.standard.set(faceIDEnabled, forKey: "faceID") }
     }
-    @Published var locked: Bool
 
     init() {
-        let on = UserDefaults.standard.bool(forKey: "lockEnabled")
-        enabled = on
-        locked = on
+        faceIDEnabled = UserDefaults.standard.bool(forKey: "faceID")
     }
 
     var biometryName: String {
@@ -20,52 +19,107 @@ final class AppLock: ObservableObject {
         switch ctx.biometryType {
         case .faceID: return "Face ID"
         case .touchID: return "Touch ID"
-        default: return "Passcode"
+        default: return "Biometrics"
         }
     }
 
-    func lockIfEnabled() { if enabled { locked = true } }
-
-    /// Face ID / Touch ID, falling back to the device passcode.
-    func unlock() async -> Bool {
-        let ctx = LAContext()
-        do {
-            let ok = try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock Keepsake")
-            if ok { locked = false }
-            return ok
-        } catch {
-            return false
-        }
+    var biometricsAvailable: Bool {
+        LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
     }
 
-    /// Asks for authentication before turning the lock on, so you can't lock yourself out.
-    func setEnabled(_ on: Bool) async {
+    /// Biometrics only (no passcode fallback): typing goes through the vault password instead.
+    func biometricUnlock() async -> Bool {
+        guard faceIDEnabled else { return false }
+        let ok = (try? await LAContext().evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Unlock Keepsake")) ?? false
+        return ok
+    }
+
+    func setFaceID(_ on: Bool) async {
         if on {
-            let ctx = LAContext()
-            if (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Turn on app lock")) == true {
-                enabled = true
-                locked = false
-            }
+            let ok = (try? await LAContext().evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Turn on \(biometryName)")) ?? false
+            faceIDEnabled = ok
         } else {
-            enabled = false
-            locked = false
+            faceIDEnabled = false
         }
     }
 }
 
 struct LockView: View {
     @EnvironmentObject var lock: AppLock
+    @EnvironmentObject var store: Store
+    @State private var password = ""
+    @State private var checking = false
+    @State private var wrong = false
+    @FocusState private var focused: Bool
 
     var body: some View {
         ZStack {
             Color(.systemBackground).ignoresSafeArea()
-            VStack(spacing: 20) {
-                Image(systemName: "lock.fill").font(.system(size: 48)).foregroundStyle(.tint)
-                Text("Keepsake is locked").font(.title2.bold())
-                Button("Unlock with \(lock.biometryName)") { Task { await lock.unlock() } }
-                    .buttonStyle(.borderedProminent)
+            VStack(spacing: 18) {
+                Spacer()
+                Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(.tint)
+                Text("Keepsake").font(.title.bold())
+                SecureField("Password", text: $password)
+                    .textContentType(.password)
+                    .focused($focused)
+                    .submitLabel(.go)
+                    .onSubmit { Task { await submit() } }
+                    .padding(12)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                    .padding(.horizontal, 40)
+                if wrong { Text("Wrong password").foregroundStyle(.red).font(.footnote) }
+                Button {
+                    Task { await submit() }
+                } label: {
+                    if checking { ProgressView() } else { Text("Unlock").bold().frame(maxWidth: 200) }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(password.isEmpty || checking)
+                if lock.faceIDEnabled {
+                    Button {
+                        Task { await biometric() }
+                    } label: { Label("Use \(lock.biometryName)", systemImage: "faceid") }
+                }
+                Spacer(); Spacer()
             }
         }
-        .task { await lock.unlock() }
+        .task {
+            if lock.faceIDEnabled { await biometric() } else { focused = true }
+        }
+    }
+
+    private func biometric() async {
+        if await lock.biometricUnlock() {
+            await store.unlocked(as: .real)
+            lock.locked = false
+        } else {
+            focused = true
+        }
+    }
+
+    private func submit() async {
+        checking = true
+        defer { checking = false }
+        let result = await store.verify(password: password)
+        password = ""
+        switch result {
+        case .real, .decoy:
+            wrong = false
+            await store.unlocked(as: result == .real ? .real : .decoy)
+            lock.locked = false
+        case .wrong:
+            wrong = true
+            store.recordIntruder()
+        }
+    }
+}
+
+/// Covers the app in the app switcher so nobody sees your photos in the preview.
+struct PrivacyCover: View {
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThickMaterial).ignoresSafeArea()
+            Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(.secondary)
+        }
     }
 }

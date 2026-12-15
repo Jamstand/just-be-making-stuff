@@ -10,18 +10,29 @@ struct KeepsakeApp: App {
         WindowGroup {
             ZStack {
                 if store.signedIn {
-                    LibraryView()
+                    if lock.locked {
+                        LockView()
+                    } else {
+                        LibraryView()
+                    }
                 } else {
                     LoginView()
                 }
-                if lock.enabled && lock.locked && store.signedIn {
-                    LockView().transition(.opacity)
+                if scenePhase != .active {
+                    PrivacyCover()
                 }
             }
             .environmentObject(store)
             .environmentObject(lock)
             .onChange(of: scenePhase) { phase in
-                if phase == .background { lock.lockIfEnabled() }
+                if phase == .background {
+                    lock.locked = true
+                    store.didLock()
+                }
+            }
+            .onChange(of: store.signedIn) { signedIn in
+                // Freshly signed in with the password: open straight away.
+                if signedIn { lock.locked = false }
             }
         }
     }

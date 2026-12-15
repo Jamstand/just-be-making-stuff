@@ -4,8 +4,17 @@ import CryptoKit
 import UIKit
 import AVFoundation
 
+enum VaultMode { case real, decoy }
+enum UnlockResult { case real, decoy, wrong }
+
 @MainActor
 final class Store: ObservableObject {
+    @Published var mode: VaultMode = .real
+    @Published var showHidden = false
+    @Published var intruderPhotos: Bool {
+        didSet { UserDefaults.standard.set(intruderPhotos, forKey: "intruderPhotos") }
+    }
+
     @Published var signedIn = false
     @Published var index = LibraryIndex()
     @Published var status: String?
@@ -29,6 +38,7 @@ final class Store: ObservableObject {
     private static let decoder: JSONDecoder = { let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d }()
 
     init() {
+        intruderPhotos = UserDefaults.standard.bool(forKey: "intruderPhotos")
         if let server = URL(string: savedServer),
            let token = Keychain.get("token").flatMap({ String(data: $0, encoding: .utf8) }),
            let master = Keychain.get("master") {
@@ -71,6 +81,8 @@ final class Store: ObservableObject {
             UserDefaults.standard.set(email, forKey: "email")
             Keychain.set(Data(resp.token.utf8), for: "token")
             Keychain.set(master.withUnsafeBytes { Data($0) }, for: "master")
+            Keychain.set(Data(Self.verifier(derived.authKey).utf8), for: "verifier")
+            mode = .real
             api = API(base: base, token: resp.token)
             key = master
             index = LibraryIndex()
@@ -84,6 +96,11 @@ final class Store: ObservableObject {
     func signOut() {
         Keychain.delete("token")
         Keychain.delete("master")
+        Keychain.delete("verifier")
+        Keychain.delete("decoyVerifier")
+        Keychain.delete("hiddenPin")
+        mode = .real
+        showHidden = false
         api = nil
         key = nil
         index = LibraryIndex()
@@ -117,8 +134,10 @@ final class Store: ObservableObject {
 
     func refresh() async {
         do {
-            if let data = try await getBlob("index", useCache: false) {
+            if let data = try await getBlob(indexName, useCache: false) {
                 index = try Self.decoder.decode(LibraryIndex.self, from: data)
+            } else {
+                index = LibraryIndex()
             }
         } catch {
             errorMessage = "Couldn't load library: \(error.localizedDescription)"
@@ -129,7 +148,136 @@ final class Store: ObservableObject {
     }
 
     private func saveIndex() async throws {
-        try await putBlob("index", try Self.encoder.encode(index))
+        try await putBlob(indexName, try Self.encoder.encode(index))
+    }
+
+    // MARK: - Vault lock
+
+    /// The decoy vault keeps its own catalogue, so it never reveals the real one.
+    private var indexName: String { mode == .decoy ? "index-d" : "index" }
+
+    private static func verifier(_ authKey: String) -> String {
+        SHA256.hash(data: Data(("keepsake-verify:" + authKey).utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func derivedVerifier(_ password: String) async -> String {
+        let email = savedEmail
+        let auth = await Task.detached { KCrypto.derive(password: password, email: email).authKey }.value
+        return Self.verifier(auth)
+    }
+
+    var hasDecoy: Bool { Keychain.get("decoyVerifier") != nil }
+    var hasHiddenPin: Bool { Keychain.get("hiddenPin") != nil }
+
+    /// Checked on the phone only: no network needed to unlock.
+    func verify(password: String) async -> UnlockResult {
+        let v = await derivedVerifier(password)
+        if let real = Keychain.get("verifier").flatMap({ String(data: $0, encoding: .utf8) }), real == v { return .real }
+        if let decoy = Keychain.get("decoyVerifier").flatMap({ String(data: $0, encoding: .utf8) }), decoy == v { return .decoy }
+        if Keychain.get("verifier") == nil, let api {
+            // Signed in with an older version: confirm with the server once and remember it.
+            let email = savedEmail
+            let auth = await Task.detached { KCrypto.derive(password: password, email: email).authKey }.value
+            if (try? await API(base: api.base, token: nil).auth("login", ["email": email, "authKey": auth])) != nil {
+                Keychain.set(Data(v.utf8), for: "verifier")
+                return .real
+            }
+        }
+        return .wrong
+    }
+
+    func unlocked(as newMode: VaultMode) async {
+        let changed = newMode != mode
+        mode = newMode
+        if changed { index = LibraryIndex() }
+        await refresh()
+    }
+
+    /// Forget anything decrypted in memory when the app goes to the background.
+    func didLock() {
+        showHidden = false
+        thumbCache.removeAllObjects()
+        let tmp = FileManager.default.temporaryDirectory
+        if let files = try? FileManager.default.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil) {
+            for f in files { try? FileManager.default.removeItem(at: f) }
+        }
+    }
+
+    /// Returns an error message, or nil on success.
+    func setDecoyPassword(_ password: String) async -> String? {
+        guard password.count >= 4 else { return "Use at least 4 characters" }
+        let v = await derivedVerifier(password)
+        if Keychain.get("verifier").flatMap({ String(data: $0, encoding: .utf8) }) == v {
+            return "The decoy password must be different from your real password"
+        }
+        Keychain.set(Data(v.utf8), for: "decoyVerifier")
+        objectWillChange.send()
+        return nil
+    }
+
+    func removeDecoy() {
+        Keychain.delete("decoyVerifier")
+        objectWillChange.send()
+    }
+
+    private static func pinHash(_ pin: String) -> String {
+        SHA256.hash(data: Data(("keepsake-hidden:" + pin).utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func setHiddenPin(_ pin: String) {
+        Keychain.set(Data(Self.pinHash(pin).utf8), for: "hiddenPin")
+        objectWillChange.send()
+    }
+
+    func revealHidden(pin: String) -> Bool {
+        guard mode == .real,
+              let stored = Keychain.get("hiddenPin").flatMap({ String(data: $0, encoding: .utf8) }),
+              stored == Self.pinHash(pin) else { return false }
+        showHidden = true
+        return true
+    }
+
+    var visibleAlbums: [Album] {
+        index.albums.filter { showHidden || !$0.isHidden }
+    }
+
+    var visibleItems: [Item] {
+        if showHidden { return index.items }
+        let hiddenIDs = Set(index.albums.filter(\.isHidden).map(\.id))
+        return index.items.filter { Set($0.albums).isDisjoint(with: hiddenIDs) }
+    }
+
+    func setHidden(_ album: Album, _ hidden: Bool) async {
+        guard let i = index.albums.firstIndex(where: { $0.id == album.id }) else { return }
+        index.albums[i].hidden = hidden
+        await save()
+    }
+
+    /// Wrong password on the lock screen: quietly photograph whoever is holding the phone
+    /// and file it in the real vault's "Intruders" album.
+    func recordIntruder() {
+        guard intruderPhotos else { return }
+        Task {
+            guard let photo = await IntruderCam.snap() else { return }
+            do {
+                let id = UUID().uuidString.lowercased()
+                try await putBlob("m-\(id)", photo)
+                if let thumb = Thumbnails.image(photo) { try await putBlob("t-\(id)", thumb) }
+                // Always the real catalogue, whatever mode the app was last in.
+                var real = LibraryIndex()
+                if let data = try await getBlob("index", useCache: false) {
+                    real = try Self.decoder.decode(LibraryIndex.self, from: data)
+                }
+                if !real.albums.contains(where: { $0.id == Album.intrudersID }) {
+                    real.albums.append(Album(id: Album.intrudersID, name: "Intruders"))
+                }
+                real.items.insert(Item(id: id, kind: .photo, created: Date(), ext: "jpg", albums: [Album.intrudersID]), at: 0)
+                try await putBlob("index", try Self.encoder.encode(real))
+                if mode == .real { index = real }
+            } catch {
+                // Stay silent: an intruder shouldn't see anything happen.
+            }
+        }
     }
 
     // MARK: - Adding media

@@ -3,6 +3,11 @@ import Foundation
 struct Album: Codable, Identifiable, Hashable {
     var id: String
     var name: String
+    /// Hidden albums (and their items) only show after entering the hidden-albums PIN.
+    var hidden: Bool? = nil
+
+    var isHidden: Bool { hidden ?? false }
+    static let intrudersID = "intruders"
 }
 
 enum MediaKind: String, Codable {

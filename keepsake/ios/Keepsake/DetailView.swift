@@ -35,10 +35,10 @@ struct DetailView: View {
                     ShareLink(item: shareURL) { Image(systemName: "square.and.arrow.up") }
                 }
                 Menu {
-                    if store.index.albums.isEmpty {
+                    if store.visibleAlbums.isEmpty {
                         Text("Create an album first")
                     }
-                    ForEach(store.index.albums) { album in
+                    ForEach(store.visibleAlbums) { album in
                         let current = store.index.items.first { $0.id == item.id }
                         Button {
                             Task { await store.toggle(item, in: album) }
