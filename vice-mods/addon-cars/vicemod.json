@@ -3,7 +3,7 @@
   "schemaVersion": 2,
   "id": "vans/addon-cars",
   "name": "Addon Car Garage",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "Favourites, saved cars and per-car top-speed presets for addon and stock cars spawned with VISE Menu. F9 (rebindable) shows the list.",
   "authors": [
     {
@@ -32,7 +32,7 @@
   "dependencies": [
     {
       "id": "vicemods/vise-menu",
-      "version": "^0.3.1"
+      "version": "^0.9.1"
     }
   ],
   "install": [
