@@ -1,463 +1,245 @@
---[[
-    Tabbed shop UI (Upgrades / Gems / Passes). Opens when the player walks
-    within GameConfig.ShopOpenRadius of the ShopBeacon, or when E is pressed
-    while nearby. Closes when the player walks further away or clicks X.
-
-    Upgrades: client invokes PurchaseUpgrade (RemoteFunction) -> server
-    validates currency, debits, advances tier.
-    Gems: client fires PromptGemProduct -> server opens Robux prompt ->
-    ProcessReceipt grants gems.
-    Passes: client fires PromptGamePass -> server opens prompt -> ownership
-    is reconciled on PromptGamePassPurchaseFinished.
-]]
-
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local ShopCatalog = require(ReplicatedStorage.Shared.ShopCatalog)
+local DataUpdated = ReplicatedStorage.Remotes.DataUpdated
+local PurchaseUpgrade = ReplicatedStorage.Remotes.PurchaseUpgrade
+local PromptProduct = ReplicatedStorage.Remotes.PromptProduct
+local PromptGamePass = ReplicatedStorage.Remotes.PromptGamePass
+
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
 
-local GameConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
-local Remotes = ReplicatedStorage:WaitForChild("Remotes")
-local PlayerDataUpdated = Remotes:WaitForChild("PlayerDataUpdated")
-local PurchaseUpgrade = Remotes:WaitForChild("PurchaseUpgrade")
-local PromptGemProduct = Remotes:WaitForChild("PromptGemProduct")
-local PromptGamePass = Remotes:WaitForChild("PromptGamePass")
+local latestData = { Coins = 0, Gems = 0, Upgrades = {}, OwnedPasses = {} }
+DataUpdated.OnClientEvent:Connect(function(data) latestData = data end)
 
-_G.CoinRush = _G.CoinRush or {}
+local screen = Instance.new("ScreenGui")
+screen.Name = "ShopGui"
+screen.ResetOnSpawn = false
+screen.Enabled = false
+screen.IgnoreGuiInset = true
+screen.Parent = player:WaitForChild("PlayerGui")
 
-local latestData: any = nil
-
--- Build the UI -------------------------------------------------------------
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "CoinRushShop"
-gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.IgnoreGuiInset = true
-gui.Enabled = false
-gui.Parent = playerGui
-
-local dim = Instance.new("Frame")
-dim.Name = "Dim"
-dim.Size = UDim2.fromScale(1, 1)
-dim.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-dim.BackgroundTransparency = 0.5
-dim.BorderSizePixel = 0
-dim.Parent = gui
+local backdrop = Instance.new("Frame")
+backdrop.Size = UDim2.new(1, 0, 1, 0)
+backdrop.BackgroundColor3 = Color3.new(0, 0, 0)
+backdrop.BackgroundTransparency = 0.5
+backdrop.BorderSizePixel = 0
+backdrop.Parent = screen
 
 local panel = Instance.new("Frame")
-panel.Name = "Panel"
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
-panel.Position = UDim2.fromScale(0.5, 0.5)
-panel.Size = UDim2.new(0, 540, 0, 460)
-panel.BackgroundColor3 = Color3.fromRGB(28, 30, 40)
+panel.Position = UDim2.new(0.5, 0, 0.5, 0)
+panel.Size = UDim2.new(0, 720, 0, 520)
+panel.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
 panel.BorderSizePixel = 0
-panel.Parent = gui
+panel.Parent = screen
+do local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 14); c.Parent = panel end
 
-local panelCorner = Instance.new("UICorner")
-panelCorner.CornerRadius = UDim.new(0, 14)
-panelCorner.Parent = panel
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 50)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBlack
+title.TextScaled = true
+title.TextColor3 = Color3.fromRGB(255, 215, 0)
+title.Text = "Shop"
+title.Parent = panel
 
-local panelStroke = Instance.new("UIStroke")
-panelStroke.Color = Color3.fromRGB(80, 90, 120)
-panelStroke.Thickness = 2
-panelStroke.Parent = panel
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 36, 0, 36)
+closeBtn.Position = UDim2.new(1, -46, 0, 10)
+closeBtn.BackgroundColor3 = Color3.fromRGB(160, 60, 60)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextScaled = true
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.Text = "X"
+closeBtn.Parent = panel
+do local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = closeBtn end
+closeBtn.MouseButton1Click:Connect(function() screen.Enabled = false end)
 
 -- Tab bar
 local tabBar = Instance.new("Frame")
-tabBar.Name = "TabBar"
-tabBar.Size = UDim2.new(1, -16, 0, 44)
-tabBar.Position = UDim2.new(0, 8, 0, 8)
+tabBar.Size = UDim2.new(1, -40, 0, 36)
+tabBar.Position = UDim2.new(0, 20, 0, 60)
 tabBar.BackgroundTransparency = 1
 tabBar.Parent = panel
 
-local tabLayout = Instance.new("UIListLayout")
-tabLayout.FillDirection = Enum.FillDirection.Horizontal
-tabLayout.Padding = UDim.new(0, 8)
-tabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
-tabLayout.Parent = tabBar
+local content = Instance.new("ScrollingFrame")
+content.Size = UDim2.new(1, -40, 1, -120)
+content.Position = UDim2.new(0, 20, 0, 110)
+content.BackgroundTransparency = 1
+content.BorderSizePixel = 0
+content.ScrollBarThickness = 6
+content.CanvasSize = UDim2.new(0, 0, 0, 0)
+content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+content.Parent = panel
 
-local closeButton = Instance.new("TextButton")
-closeButton.Name = "Close"
-closeButton.AnchorPoint = Vector2.new(1, 0.5)
-closeButton.Position = UDim2.new(1, -8, 0.5, 0)
-closeButton.Size = UDim2.new(0, 32, 0, 32)
-closeButton.BackgroundColor3 = Color3.fromRGB(60, 65, 80)
-closeButton.BorderSizePixel = 0
-closeButton.Text = "X"
-closeButton.TextColor3 = Color3.fromRGB(245, 245, 250)
-closeButton.TextSize = 18
-closeButton.Font = Enum.Font.GothamBold
-closeButton.Parent = tabBar
-local closeCorner = Instance.new("UICorner")
-closeCorner.CornerRadius = UDim.new(0, 8)
-closeCorner.Parent = closeButton
+local list = Instance.new("UIListLayout")
+list.Padding = UDim.new(0, 8)
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Parent = content
 
--- Content area (one ScrollingFrame per tab; only one visible)
-local contentHolder = Instance.new("Frame")
-contentHolder.Name = "Content"
-contentHolder.Position = UDim2.new(0, 8, 0, 60)
-contentHolder.Size = UDim2.new(1, -16, 1, -68)
-contentHolder.BackgroundTransparency = 1
-contentHolder.Parent = panel
-
-local currentTab = "Upgrades"
-local tabButtons: { [string]: TextButton } = {}
-local tabFrames: { [string]: ScrollingFrame } = {}
-
-local function makeTabFrame(name: string): ScrollingFrame
-	local frame = Instance.new("ScrollingFrame")
-	frame.Name = name
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
-	frame.BackgroundTransparency = 0.4
-	frame.BorderSizePixel = 0
-	frame.ScrollBarThickness = 6
-	frame.CanvasSize = UDim2.new(0, 0, 0, 0)
-	frame.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	frame.Visible = false
-	frame.Parent = contentHolder
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = frame
-
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 8)
-	pad.PaddingBottom = UDim.new(0, 8)
-	pad.PaddingLeft = UDim.new(0, 8)
-	pad.PaddingRight = UDim.new(0, 8)
-	pad.Parent = frame
-
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Vertical
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = frame
-
-	return frame
-end
-
-local function setActiveTab(name: string)
-	currentTab = name
-	for tabName, button in tabButtons do
-		local active = tabName == name
-		button.BackgroundColor3 = active and Color3.fromRGB(80, 130, 220) or Color3.fromRGB(50, 55, 70)
-	end
-	for tabName, frame in tabFrames do
-		frame.Visible = tabName == name
+local function clearContent()
+	for _, child in content:GetChildren() do
+		if child:IsA("Frame") then child:Destroy() end
 	end
 end
 
-local function makeTabButton(name: string, order: number)
-	local button = Instance.new("TextButton")
-	button.Name = name .. "Tab"
-	button.Size = UDim2.new(0, 110, 1, 0)
-	button.BackgroundColor3 = Color3.fromRGB(50, 55, 70)
-	button.BorderSizePixel = 0
-	button.Text = name
-	button.TextColor3 = Color3.fromRGB(245, 245, 250)
-	button.TextSize = 16
-	button.Font = Enum.Font.GothamBold
-	button.LayoutOrder = order
-	button.Parent = tabBar
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = button
-
-	button.MouseButton1Click:Connect(function()
-		setActiveTab(name)
-	end)
-
-	tabButtons[name] = button
-end
-
-makeTabButton("Upgrades", 1)
-makeTabButton("Gems", 2)
-makeTabButton("Passes", 3)
-
-tabFrames.Upgrades = makeTabFrame("Upgrades")
-tabFrames.Gems = makeTabFrame("Gems")
-tabFrames.Passes = makeTabFrame("Passes")
-
-setActiveTab("Upgrades")
-
--- Row factory --------------------------------------------------------------
-
-local function makeRow(parent: Instance, title: string, subtitle: string, buttonText: string, order: number)
+local function makeRow(titleText: string, subText: string, priceText: string, action: () -> (), disabled: boolean?)
 	local row = Instance.new("Frame")
-	row.Name = title
-	row.Size = UDim2.new(1, 0, 0, 64)
-	row.BackgroundColor3 = Color3.fromRGB(36, 40, 52)
+	row.Size = UDim2.new(1, -10, 0, 70)
+	row.BackgroundColor3 = Color3.fromRGB(40, 40, 55)
 	row.BorderSizePixel = 0
-	row.LayoutOrder = order
-	row.Parent = parent
+	row.Parent = content
+	local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = row
 
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = row
+	local titleLbl = Instance.new("TextLabel")
+	titleLbl.Size = UDim2.new(0.55, 0, 0.5, 0)
+	titleLbl.Position = UDim2.new(0, 12, 0, 6)
+	titleLbl.BackgroundTransparency = 1
+	titleLbl.Font = Enum.Font.GothamBold
+	titleLbl.TextScaled = true
+	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+	titleLbl.TextColor3 = Color3.new(1, 1, 1)
+	titleLbl.Text = titleText
+	titleLbl.Parent = row
 
-	local titleLabel = Instance.new("TextLabel")
-	titleLabel.Name = "Title"
-	titleLabel.AnchorPoint = Vector2.new(0, 0.5)
-	titleLabel.Position = UDim2.new(0, 14, 0.32, 0)
-	titleLabel.Size = UDim2.new(1, -160, 0, 22)
-	titleLabel.BackgroundTransparency = 1
-	titleLabel.Text = title
-	titleLabel.TextColor3 = Color3.fromRGB(245, 245, 250)
-	titleLabel.TextSize = 18
-	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-	titleLabel.Font = Enum.Font.GothamBold
-	titleLabel.Parent = row
+	local subLbl = Instance.new("TextLabel")
+	subLbl.Size = UDim2.new(0.55, 0, 0.4, 0)
+	subLbl.Position = UDim2.new(0, 12, 0.5, 0)
+	subLbl.BackgroundTransparency = 1
+	subLbl.Font = Enum.Font.Gotham
+	subLbl.TextScaled = true
+	subLbl.TextXAlignment = Enum.TextXAlignment.Left
+	subLbl.TextColor3 = Color3.fromRGB(200, 200, 200)
+	subLbl.Text = subText
+	subLbl.Parent = row
 
-	local subtitleLabel = Instance.new("TextLabel")
-	subtitleLabel.Name = "Subtitle"
-	subtitleLabel.AnchorPoint = Vector2.new(0, 0.5)
-	subtitleLabel.Position = UDim2.new(0, 14, 0.7, 0)
-	subtitleLabel.Size = UDim2.new(1, -160, 0, 18)
-	subtitleLabel.BackgroundTransparency = 1
-	subtitleLabel.Text = subtitle
-	subtitleLabel.TextColor3 = Color3.fromRGB(180, 185, 200)
-	subtitleLabel.TextSize = 14
-	subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-	subtitleLabel.Font = Enum.Font.Gotham
-	subtitleLabel.Parent = row
-
-	local button = Instance.new("TextButton")
-	button.Name = "Buy"
-	button.AnchorPoint = Vector2.new(1, 0.5)
-	button.Position = UDim2.new(1, -12, 0.5, 0)
-	button.Size = UDim2.new(0, 130, 0, 44)
-	button.BackgroundColor3 = Color3.fromRGB(80, 130, 220)
-	button.BorderSizePixel = 0
-	button.Text = buttonText
-	button.TextColor3 = Color3.fromRGB(255, 255, 255)
-	button.TextSize = 14
-	button.Font = Enum.Font.GothamBold
-	button.Parent = row
-
-	local buttonCorner = Instance.new("UICorner")
-	buttonCorner.CornerRadius = UDim.new(0, 8)
-	buttonCorner.Parent = button
-
-	return row, titleLabel, subtitleLabel, button
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 180, 0, 50)
+	btn.AnchorPoint = Vector2.new(1, 0.5)
+	btn.Position = UDim2.new(1, -12, 0.5, 0)
+	btn.BackgroundColor3 = disabled and Color3.fromRGB(80, 80, 90) or Color3.fromRGB(60, 140, 200)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextScaled = true
+	btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Text = priceText
+	btn.AutoButtonColor = not disabled
+	btn.Active = not disabled
+	btn.Parent = row
+	local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 8); bc.Parent = btn
+	if not disabled then btn.MouseButton1Click:Connect(action) end
+	return row
 end
 
--- Upgrades tab -------------------------------------------------------------
-
-local upgradeRows: { [string]: { row: Frame, title: TextLabel, subtitle: TextLabel, button: TextButton } } = {}
-
-for order, name in ipairs(GameConfig.UpgradeOrder) do
-	local config = GameConfig.Upgrades[name]
-	if not config then continue end
-	local row, titleLabel, subtitleLabel, button = makeRow(tabFrames.Upgrades, config.Display, "...", "Buy", order)
-	upgradeRows[name] = { row = row, title = titleLabel, subtitle = subtitleLabel, button = button }
-	button.MouseButton1Click:Connect(function()
-		button.AutoButtonColor = false
-		button.Active = false
-		local ok, result = pcall(function()
-			return PurchaseUpgrade:InvokeServer(name)
-		end)
-		button.AutoButtonColor = true
-		button.Active = true
-		if not ok or not result then return end
-		-- The server pushes new data via PlayerDataUpdated; UI will refresh.
-	end)
-end
-
-local function refreshUpgrades()
-	if not latestData then return end
-	for name, parts in upgradeRows do
-		local config = GameConfig.Upgrades[name]
-		local currentTier = (latestData.Upgrades and latestData.Upgrades[name]) or 0
-		local maxTier = #config.Tiers
-		parts.title.Text = config.Display .. "  (Tier " .. currentTier .. "/" .. maxTier .. ")"
-
-		if currentTier >= maxTier then
-			parts.subtitle.Text = "Maxed out"
-			parts.button.Text = "Maxed"
-			parts.button.BackgroundColor3 = Color3.fromRGB(60, 65, 80)
-			parts.button.Active = false
-			parts.button.AutoButtonColor = false
+local function renderUpgrades()
+	clearContent()
+	for upgradeName, entry in ShopCatalog.Upgrades do
+		local cap = GameConfig.Upgrades[upgradeName]
+		local currentTier = (latestData.Upgrades and latestData.Upgrades[upgradeName]) or 0
+		local maxed = currentTier >= cap.MaxTier
+		local priceText, disabled
+		if maxed then
+			priceText, disabled = "MAX", true
 		else
-			local entry = config.Tiers[currentTier + 1]
-			local currency = config.Currency
-			parts.subtitle.Text = ("Tier %d -> %s = %s. Cost %d %s"):format(
-				currentTier + 1, config.Display, tostring(entry.Value), entry.Cost, currency:lower()
-			)
-			local balance = latestData[currency] or 0
-			if balance >= entry.Cost then
-				parts.button.Text = ("Buy (%d %s)"):format(entry.Cost, currency:lower())
-				parts.button.BackgroundColor3 = Color3.fromRGB(80, 130, 220)
-				parts.button.Active = true
-				parts.button.AutoButtonColor = true
-			else
-				parts.button.Text = ("Need %d %s"):format(entry.Cost - balance, currency:lower())
-				parts.button.BackgroundColor3 = Color3.fromRGB(120, 60, 60)
-				parts.button.Active = false
-				parts.button.AutoButtonColor = false
-			end
+			local cost = entry.Costs[currentTier + 1]
+			priceText = string.format("%s %s", cost, entry.CurrencyType)
+			disabled = false
 		end
+		makeRow(
+			string.format("%s [%d/%d]", entry.DisplayName, currentTier, cap.MaxTier),
+			entry.Description,
+			priceText,
+			function() PurchaseUpgrade:InvokeServer(upgradeName) end,
+			disabled
+		)
 	end
 end
 
--- Gems tab -----------------------------------------------------------------
-
-local gemRows: { [string]: { row: Frame, title: TextLabel, subtitle: TextLabel, button: TextButton } } = {}
-
-for order, key in ipairs(GameConfig.GemProductOrder) do
-	local product = GameConfig.GemProducts[key]
-	if not product then continue end
-	local row, titleLabel, subtitleLabel, button = makeRow(tabFrames.Gems, product.Display, "...", "...", order)
-	gemRows[key] = { row = row, title = titleLabel, subtitle = subtitleLabel, button = button }
-	button.MouseButton1Click:Connect(function()
-		PromptGemProduct:FireServer(key)
-	end)
+local function renderGems()
+	clearContent()
+	for key, info in GameConfig.GemProducts do
+		local disabled = info.ProductId == 0
+		local priceText = disabled and "Not set" or string.format("R$ %d", info.RobuxPrice)
+		makeRow(
+			string.format("%s Pack", key),
+			string.format("%d Gems", info.Gems),
+			priceText,
+			function() PromptProduct:FireServer(key) end,
+			disabled
+		)
+	end
 end
 
-local function refreshGems()
-	for key, parts in gemRows do
-		local product = GameConfig.GemProducts[key]
-		parts.title.Text = product.Display
-		parts.subtitle.Text = ("+%d gems"):format(product.Gems)
-		if product.ProductId > 0 then
-			parts.button.Text = (product.Robux and (tostring(product.Robux) .. " R$")) or "Buy"
-			parts.button.BackgroundColor3 = Color3.fromRGB(50, 170, 90)
-			parts.button.Active = true
-			parts.button.AutoButtonColor = true
-		else
-			parts.button.Text = "Not set"
-			parts.button.BackgroundColor3 = Color3.fromRGB(60, 65, 80)
-			parts.button.Active = false
-			parts.button.AutoButtonColor = false
+local function renderPasses()
+	clearContent()
+	for key, info in GameConfig.GamePasses do
+		local owned = latestData.OwnedPasses and latestData.OwnedPasses[key]
+		local disabled = owned or info.GamePassId == 0
+		local priceText
+		if owned then priceText = "OWNED"
+		elseif info.GamePassId == 0 then priceText = "Not set"
+		else priceText = "Buy"
 		end
+		local desc
+		if key == "DoubleCoins" then desc = "Permanently doubles all coin earnings"
+		elseif key == "VIP" then desc = "Trail + 1.5x coin multiplier"
+		elseif key == "AutoCollect" then desc = "Always-on coin magnet"
+		else desc = "" end
+		makeRow(key, desc, priceText, function() PromptGamePass:FireServer(key) end, disabled)
 	end
 end
 
--- Passes tab ---------------------------------------------------------------
+local tabs = { { name = "Upgrades", render = renderUpgrades }, { name = "Gems", render = renderGems }, { name = "Passes", render = renderPasses } }
 
-local passRows: { [string]: { row: Frame, title: TextLabel, subtitle: TextLabel, button: TextButton } } = {}
+local tabButtons = {}
+local currentRender = renderUpgrades
 
-for order, key in ipairs(GameConfig.GamePassOrder) do
-	local pass = GameConfig.GamePasses[key]
-	if not pass then continue end
-	local row, titleLabel, subtitleLabel, button = makeRow(tabFrames.Passes, pass.Display, pass.Description or "", "...", order)
-	passRows[key] = { row = row, title = titleLabel, subtitle = subtitleLabel, button = button }
-	button.MouseButton1Click:Connect(function()
-		PromptGamePass:FireServer(key)
-	end)
-end
-
-local function refreshPasses()
-	for key, parts in passRows do
-		local pass = GameConfig.GamePasses[key]
-		parts.title.Text = pass.Display
-		parts.subtitle.Text = pass.Description or ""
-		local owned = latestData and latestData.Passes and latestData.Passes[key]
-		if owned then
-			parts.button.Text = "Owned"
-			parts.button.BackgroundColor3 = Color3.fromRGB(50, 130, 80)
-			parts.button.Active = false
-			parts.button.AutoButtonColor = false
-		elseif pass.GamePassId > 0 then
-			parts.button.Text = "Buy"
-			parts.button.BackgroundColor3 = Color3.fromRGB(50, 170, 90)
-			parts.button.Active = true
-			parts.button.AutoButtonColor = true
-		else
-			parts.button.Text = "Not set"
-			parts.button.BackgroundColor3 = Color3.fromRGB(60, 65, 80)
-			parts.button.Active = false
-			parts.button.AutoButtonColor = false
-		end
+local function setTab(index: number)
+	currentRender = tabs[index].render
+	for i, btn in tabButtons do
+		btn.BackgroundColor3 = (i == index) and Color3.fromRGB(80, 140, 200) or Color3.fromRGB(50, 50, 65)
 	end
+	currentRender()
 end
 
-local function refreshAll()
-	refreshUpgrades()
-	refreshGems()
-	refreshPasses()
+for i, tab in tabs do
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 140, 1, 0)
+	btn.Position = UDim2.new(0, (i - 1) * 150, 0, 0)
+	btn.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextScaled = true
+	btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Text = tab.name
+	btn.Parent = tabBar
+	local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 6); c.Parent = btn
+	tabButtons[i] = btn
+	btn.MouseButton1Click:Connect(function() setTab(i) end)
 end
 
-PlayerDataUpdated.OnClientEvent:Connect(function(data)
-	latestData = data
-	if gui.Enabled then
-		refreshAll()
-	end
-end)
+setTab(1)
 
--- If HudGui has already cached data by the time we get here, use it.
-if _G.CoinRush.ClientData and _G.CoinRush.ClientData.data then
-	latestData = _G.CoinRush.ClientData.data
-end
+-- Re-render the active tab when data updates (prices/states change)
+DataUpdated.OnClientEvent:Connect(function() currentRender() end)
 
--- Open / close ------------------------------------------------------------
-
-local isOpen = false
-
-local function openShop()
-	if isOpen then return end
-	isOpen = true
-	gui.Enabled = true
-	refreshAll()
-end
-
-local function closeShop()
-	if not isOpen then return end
-	isOpen = false
-	gui.Enabled = false
-end
-
-closeButton.MouseButton1Click:Connect(closeShop)
-
--- Proximity detection
-local function findBeacon(): BasePart?
-	local part = Workspace:FindFirstChild("ShopBeacon")
-	if part and part:IsA("BasePart") then return part end
-	return nil
-end
-
-local OPEN_RADIUS = GameConfig.ShopOpenRadius
-local CLOSE_RADIUS = GameConfig.ShopOpenRadius + 4 -- hysteresis
-
-task.spawn(function()
-	while true do
-		task.wait(0.15)
-		local beacon = findBeacon()
-		if not beacon then continue end
-		local character = player.Character
-		if not character then continue end
-		local root = character:FindFirstChild("HumanoidRootPart")
-		if not root or not root:IsA("BasePart") then continue end
-		local distance = (root.Position - beacon.Position).Magnitude
-		if not isOpen and distance <= OPEN_RADIUS then
-			openShop()
-		elseif isOpen and distance > CLOSE_RADIUS then
-			closeShop()
-		end
-	end
-end)
-
+-- Shop opens by touching the magenta beacon, or pressing E.
+local UserInputService = game:GetService("UserInputService")
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then return end
-	if input.KeyCode ~= Enum.KeyCode.E then return end
-	local beacon = findBeacon()
-	if not beacon then return end
-	local character = player.Character
-	if not character then return end
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then return end
-	local distance = (root.Position - beacon.Position).Magnitude
-	if isOpen then
-		closeShop()
-	elseif distance <= OPEN_RADIUS * 2 then
-		openShop()
-	end
+	if input.KeyCode == Enum.KeyCode.E then screen.Enabled = not screen.Enabled end
 end)
+
+local function bindBeacon()
+	local beacon = Workspace:WaitForChild("ShopBeacon", 10)
+	if not beacon then return end
+	beacon.Touched:Connect(function(hit)
+		local character = hit:FindFirstAncestorOfClass("Model")
+		if character and character == player.Character then
+			screen.Enabled = true
+		end
+	end)
+end
+task.spawn(bindBeacon)

@@ -1,30 +1,23 @@
---[[
-    Plays a pickup sound when the server tells us a coin was collected,
-    with a louder/sparklier sound on rare (Diamond) pickups.
-
-    Asset IDs below are public freesounds chosen to be safe-ish defaults.
-    If a SoundId 404s in Studio, swap it for one from the Roblox Toolbox.
-]]
-
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
-local CoinCollected = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CoinCollected")
+local CoinCollected = ReplicatedStorage.Remotes.CoinCollected
 
-local commonSound = Instance.new("Sound")
-commonSound.SoundId = "rbxassetid://3997235257"
-commonSound.Volume = 0.6
-commonSound.Parent = SoundService
+local function makeSound(id: string, volume: number): Sound
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = volume
+	s.Parent = SoundService
+	return s
+end
 
-local rareSound = Instance.new("Sound")
-rareSound.SoundId = "rbxassetid://9120144122"
-rareSound.Volume = 0.9
-rareSound.Parent = SoundService
+local pickup = makeSound("rbxassetid://3997235257", 0.5)
+local pickupRare = makeSound("rbxassetid://9120144122", 0.7)
 
-CoinCollected.OnClientEvent:Connect(function(tier, isRare)
-	if isRare then
-		rareSound:Play()
+CoinCollected.OnClientEvent:Connect(function(tierName: string)
+	if tierName == "Diamond" or tierName == "Gold" then
+		pickupRare:Play()
 	else
-		commonSound:Play()
+		pickup:Play()
 	end
 end)

@@ -7,20 +7,23 @@
       "PlayerDataService": {
         "$path": "src/server/PlayerDataService.server.luau"
       },
-      "UpgradeService": {
-        "$path": "src/server/UpgradeService.server.luau"
-      },
       "Leaderboard": {
         "$path": "src/server/Leaderboard.server.luau"
       },
       "CoinService": {
         "$path": "src/server/CoinService.server.luau"
       },
+      "UpgradeService": {
+        "$path": "src/server/UpgradeService.server.luau"
+      },
       "ShopService": {
         "$path": "src/server/ShopService.server.luau"
       },
       "MonetizationService": {
         "$path": "src/server/MonetizationService.server.luau"
+      },
+      "DailyRewardService": {
+        "$path": "src/server/DailyRewardService.server.luau"
       }
     },
     "ReplicatedStorage": {
@@ -29,32 +32,59 @@
         "$className": "Folder",
         "GameConfig": {
           "$path": "src/shared/GameConfig.luau"
+        },
+        "ShopCatalog": {
+          "$path": "src/shared/ShopCatalog.luau"
         }
       },
       "Remotes": {
         "$className": "Folder",
-        "CoinCollected": { "$className": "RemoteEvent" },
-        "PlayerDataUpdated": { "$className": "RemoteEvent" },
-        "ShowToast": { "$className": "RemoteEvent" },
-        "PurchaseUpgrade": { "$className": "RemoteFunction" },
-        "ClaimDailyReward": { "$className": "RemoteFunction" },
-        "PromptGemProduct": { "$className": "RemoteEvent" },
-        "PromptGamePass": { "$className": "RemoteEvent" }
+        "CoinCollected": {
+          "$className": "RemoteEvent"
+        },
+        "DataUpdated": {
+          "$className": "RemoteEvent"
+        },
+        "Notify": {
+          "$className": "RemoteEvent"
+        },
+        "PurchaseUpgrade": {
+          "$className": "RemoteFunction"
+        },
+        "PromptProduct": {
+          "$className": "RemoteEvent"
+        },
+        "PromptGamePass": {
+          "$className": "RemoteEvent"
+        },
+        "ClaimDailyReward": {
+          "$className": "RemoteFunction"
+        }
       }
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
+      "$properties": {
+        "CharacterWalkSpeed": 16,
+        "CharacterJumpPower": 50
+      },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "CoinClient": {
           "$path": "src/client/CoinClient.client.luau"
         },
-        "HudGui": {
-          "$path": "src/client/HudGui.client.luau"
-        },
-        "ShopGui": {
-          "$path": "src/client/ShopGui.client.luau"
+        "MagnetClient": {
+          "$path": "src/client/MagnetClient.client.luau"
         }
+      }
+    },
+    "StarterGui": {
+      "$className": "StarterGui",
+      "HudGui": {
+        "$path": "src/client/HudGui.client.luau"
+      },
+      "ShopGui": {
+        "$path": "src/client/ShopGui.client.luau"
       }
     },
     "Workspace": {
@@ -65,11 +95,12 @@
       "Baseplate": {
         "$className": "Part",
         "$properties": {
-          "Size": [200, 1, 200],
+          "Name": "Baseplate",
+          "Size": [240, 1, 240],
           "Position": [0, 0, 0],
           "Anchored": true,
           "Material": "Grass",
-          "Color": [0.29, 0.59, 0.29],
+          "BrickColor": "Bright green",
           "TopSurface": "Smooth",
           "BottomSurface": "Smooth"
         }
@@ -77,34 +108,35 @@
       "SpawnLocation": {
         "$className": "SpawnLocation",
         "$properties": {
-          "Size": [6, 1, 6],
+          "Size": [8, 1, 8],
           "Position": [0, 1, 0],
           "Anchored": true,
-          "Color": [0.05, 0.41, 0.67],
+          "BrickColor": "Bright blue",
           "TopSurface": "Smooth"
         }
       },
       "ShopBeacon": {
         "$className": "Part",
         "$properties": {
+          "Name": "ShopBeacon",
           "Size": [4, 8, 4],
           "Position": [12, 4, 0],
           "Anchored": true,
           "CanCollide": false,
           "Material": "Neon",
-          "Color": [0.85, 0.2, 0.85],
-          "Transparency": 0.2
+          "BrickColor": "Magenta",
+          "Transparency": 0.3
         }
       }
     },
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "Ambient": [0.31, 0.31, 0.39],
+        "Ambient": [80, 80, 100],
         "Brightness": 2,
         "ClockTime": 14,
-        "FogColor": [0.71, 0.78, 0.86],
-        "FogEnd": 1000
+        "FogColor": [180, 200, 220],
+        "FogEnd": 1500
       }
     }
   }
