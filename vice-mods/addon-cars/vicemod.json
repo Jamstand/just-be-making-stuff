@@ -1,0 +1,48 @@
+{
+  "$schema": "https://vicemods6.com/schemas/vicemod/v2.json",
+  "schemaVersion": 2,
+  "id": "vans/addon-cars",
+  "name": "Addon Car Garage",
+  "version": "0.1.2",
+  "summary": "Favourites, saved cars and per-car top-speed presets for addon and stock cars spawned with VISE Menu. F9 (rebindable) shows the list.",
+  "authors": [
+    {
+      "name": "vans"
+    }
+  ],
+  "license": "MIT",
+  "kind": "plugin",
+  "categories": [
+    "vehicles",
+    "scripts"
+  ],
+  "tags": [
+    "addon-cars",
+    "garage",
+    "favourites",
+    "luau",
+    "vise"
+  ],
+  "game": {
+    "id": "gta6",
+    "builds": [
+      "1.0.2.1"
+    ]
+  },
+  "dependencies": [
+    {
+      "id": "vicemods/vise-menu",
+      "version": "^0.9.1"
+    }
+  ],
+  "install": [
+    {
+      "from": "scripts/",
+      "to": "game:/vicemods/plugins/vicemods/vise-menu/vise/scripts/"
+    },
+    {
+      "from": "stream/",
+      "to": "game:/vicemods/plugins/vicemods/vise-menu/vise/mods/stream/vans-cars/"
+    }
+  ]
+}
