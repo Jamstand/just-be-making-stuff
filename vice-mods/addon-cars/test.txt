@@ -1,6 +1,6 @@
 load
 expect log Addon Car Garage loaded
 press F9
-expect text No favourites yet
+expect text No cars yet
 press F9
-expect no-text No favourites yet
+expect no-text No cars yet

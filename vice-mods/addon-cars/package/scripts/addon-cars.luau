@@ -208,6 +208,7 @@ local installed: { [string]: boolean } = {}
 local hash_to_name: { [string]: string } = {}
 for _, f in favs do hash_to_name[model_hash64(f.model)] = f.model end
 
+local cur_name: string? = nil
 local current_veh: any = nil
 local current_hash: string? = nil
 local typed_name = "" -- set from the HUD rename flow; see README for adding names
@@ -267,6 +268,7 @@ vise.on_tick(function(_dt)
     local veh = player_vehicle()
     if veh == nil then
         current_veh, current_hash = nil, nil
+        cur_name = nil
         return
     end
     if veh ~= current_veh then
@@ -275,6 +277,7 @@ vise.on_tick(function(_dt)
         current_hash = if ok then string.format("%s", tostring(h)) else nil
         local name = current_hash and hash_to_name[current_hash]
         local fav = name and find_fav(name)
+        cur_name = name
         if fav then apply_preset(veh, fav) end
     end
 
@@ -290,76 +293,173 @@ vise.on_tick(function(_dt)
         else
             table.insert(favs, { model = name, brand = guess_brand(name), boost = 0 })
             hash_to_name[model_hash64(name)] = name
+            if current_hash then cur_name = name end
             save()
             say("Saved " .. name)
         end
     end
 end)
 
--- The window inside VISE's overlay (open VISE Menu, F4).
-local NAME_LETTERS = "abcdefghijklmnopqrstuvwxyz0123456789_"
-vise.ui.on_menu(function()
-    vise.ui.window("Addon Car Garage", function()
-        vise.ui.text("Spawn cars with VISE Menu > Vehicles (type the model name).")
-        vise.ui.text("Toggle key: " .. key)
-        vise.ui.same_line()
-        if vise.ui.button(if binding then "Press a key..." else "Rebind") then binding = true end
-        vise.ui.separator()
+-- ---------------------------------------------------------------- UI ----
+-- Clean dark look: near-black panels, white text, one blue accent.
+local ACCENT = { 0.30, 0.55, 1.0 }
+local tab = "all"              -- selected brand tab
+local search = ""              -- search text
+local field: "search" | "name" = "search" -- which box the letter keys type into
 
-        vise.ui.text("Save the car you're in as: " .. (if typed_name == "" then "(type below)" else typed_name))
-        -- No text box in vise.ui, so names are typed with letter buttons.
-        for i = 1, #NAME_LETTERS do
-            local c = string.sub(NAME_LETTERS, i, i)
-            if vise.ui.button(c) then typed_name ..= c end
-            if i % 13 ~= 0 then vise.ui.same_line() end
+local function brands_present(): { string }
+    local seen, list = {}, { "all" }
+    for _, f in favs do
+        if not seen[f.brand] then seen[f.brand] = true; table.insert(list, f.brand) end
+    end
+    return list
+end
+
+local function visible(): { Fav }
+    local out = {}
+    for _, f in favs do
+        if (tab == "all" or f.brand == tab) and (search == "" or string.find(f.model, search, 1, true)) then
+            table.insert(out, f)
         end
-        if vise.ui.button("Backspace") then typed_name = string.sub(typed_name, 1, -2) end
+    end
+    return out
+end
+
+local function cap(s: string): string return string.upper(string.sub(s, 1, 1)) .. string.sub(s, 2) end
+
+local function push_theme()
+    vise.ui.push_color("window_bg", 0.07, 0.075, 0.09, 0.97)
+    vise.ui.push_color("title_bg", 0.07, 0.075, 0.09, 1)
+    vise.ui.push_color("border", 0.16, 0.17, 0.2, 1)
+    vise.ui.push_color("text", 0.92, 0.93, 0.95, 1)
+    vise.ui.push_color("button", 0.13, 0.14, 0.17, 1)
+    vise.ui.push_color("button_hover", ACCENT[1], ACCENT[2], ACCENT[3], 0.85)
+end
+
+local function accent_button(label: string): boolean
+    vise.ui.push_color("button", ACCENT[1], ACCENT[2], ACCENT[3], 1)
+    local hit = vise.ui.button(label)
+    vise.ui.pop_color(1)
+    return hit
+end
+
+local NAME_LETTERS = "abcdefghijklmnopqrstuvwxyz0123456789_"
+local function keyboard()
+    for i = 1, #NAME_LETTERS do
+        local c = string.sub(NAME_LETTERS, i, i)
+        if vise.ui.button(" " .. c .. " ##k" .. c) then
+            if field == "search" then search ..= c else typed_name ..= c end
+        end
+        if i % 13 ~= 0 then vise.ui.same_line() end
+    end
+    if vise.ui.button("Delete ##kb") then
+        if field == "search" then search = string.sub(search, 1, -2) else typed_name = string.sub(typed_name, 1, -2) end
+    end
+    vise.ui.same_line()
+    if vise.ui.button("Clear ##kc") then
+        if field == "search" then search = "" else typed_name = "" end
+    end
+end
+
+vise.ui.on_menu(function()
+    push_theme()
+    vise.ui.window("Garage", function()
+        -- Header
+        vise.ui.text(string.format("GARAGE   %d cars   key %s", #favs, key))
         vise.ui.same_line()
-        if vise.ui.button("Clear") then typed_name = "" end
-        vise.ui.same_line()
-        if vise.ui.button("Save current car") then pending_save = true end
+        if vise.ui.button(if binding then "Press a key..." else "Change key") then binding = true end
         vise.ui.separator()
 
-        if vise.ui.button("Check which favourites are installed") then pending_check = true end
-        local groups: { [string]: { Fav } } = {}
-        for _, f in favs do
-            groups[f.brand] = groups[f.brand] or {}
-            table.insert(groups[f.brand], f)
+        -- Brand tabs
+        for i, b in brands_present() do
+            local label = (if b == "all" then "All" else cap(b)) .. "##tab" .. b
+            if b == tab then accent_button(label) elseif vise.ui.button(label) then tab = b end
+            if i % 7 ~= 0 then vise.ui.same_line() end
+        end
+        vise.ui.text("")
+
+        -- Typing: search or name to save
+        if field == "search" then accent_button("Search##f1") elseif vise.ui.button("Search##f1") then field = "search" end
+        vise.ui.same_line()
+        if field == "name" then accent_button("Save as##f2") elseif vise.ui.button("Save as##f2") then field = "name" end
+        vise.ui.text(if field == "search"
+            then "  Search: " .. (if search == "" then "(type below)" else search)
+            else "  Model name: " .. (if typed_name == "" then "(type the spawn name)" else typed_name))
+        keyboard()
+        if field == "name" then
+            if accent_button("Save the car I'm in") then pending_save = true end
+        end
+        vise.ui.separator()
+
+        -- List
+        local list = visible()
+        if #list == 0 then
+            vise.ui.text(if #favs == 0 then "No cars yet. Spawn one with VISE Menu > Vehicles, then Save as." else "Nothing matches.")
         end
         local remove_at: number? = nil
-        for brand, list in groups do
-            vise.ui.text(string.upper(brand))
-            for _, f in list do
-                local mark = if installed[f.model] == nil then "?" elseif installed[f.model] then "ok" else "MISSING"
-                vise.ui.text(string.format("  %s [%s]", f.model, mark))
-                local b, changed = vise.ui.slider_int("Top speed +% ##" .. f.model, f.boost, 0, 100)
-                if changed then f.boost = b; save() end
-                vise.ui.same_line()
-                if vise.ui.button("Remove##" .. f.model) then
-                    for i, g in favs do if g == f then remove_at = i end end
-                end
+        for _, f in list do
+            local st = installed[f.model]
+            local mark = if st == nil then "" elseif st then "   installed" else "   MISSING"
+            vise.ui.text(string.format("%s   %s%s", string.upper(f.brand), f.model, mark))
+            local b, changed = vise.ui.slider_int("Top speed +%##" .. f.model, f.boost, 0, 100)
+            if changed then f.boost = b; save() end
+            vise.ui.same_line()
+            if vise.ui.button("Remove##" .. f.model) then
+                for i, g in favs do if g == f then remove_at = i end end
             end
         end
         if remove_at then table.remove(favs, remove_at); save() end
-    end, { w = 520, h = 600 })
+        vise.ui.separator()
+        if vise.ui.button("Check installed") then pending_check = true end
+    end, { w = 540, h = 640 })
+    vise.ui.pop_color(6)
 end)
+
+-- F9 overlay: current car with its picture, then the list for the selected tab.
+local IMG_DIR = "vans-cars/"
+local function draw_overlay()
+    local x, y, w = 24, 80, 320
+    local list = visible()
+    local rows = math.min(#list, 12)
+    local h = 56 + 24 * math.max(rows, 1) + (if cur_name then 190 else 0)
+    vise.ui.draw_rect(x, y, w, h, 0.07, 0.075, 0.09, 0.92, 10)
+    vise.ui.draw_rect(x, y, 3, h, ACCENT[1], ACCENT[2], ACCENT[3], 1, 0)
+    local title = "GARAGE" .. (if tab ~= "all" then "  ·  " .. string.upper(tab) else "")
+    vise.ui.draw_text(x + 18, y + 14, title, 1, 1, 1, 1)
+    vise.ui.draw_text(x + w - 70, y + 14, key .. " hide", 0.55, 0.57, 0.62, 1)
+    local cy = y + 44
+    if cur_name then
+        local drawn = false
+        for _, ext in { ".png", ".jpg" } do
+            if not drawn then drawn = vise.ui.draw_image(IMG_DIR .. cur_name .. ext, x + 16, cy, w - 32, 160, 1, 1, 1, 1) end
+        end
+        if not drawn then
+            vise.ui.draw_rect(x + 16, cy, w - 32, 160, 0.12, 0.13, 0.16, 1, 6)
+            vise.ui.draw_text(x + 30, cy + 70, "no picture", 0.55, 0.57, 0.62, 1)
+        end
+        vise.ui.draw_text(x + 16, cy + 166, cur_name, ACCENT[1], ACCENT[2], ACCENT[3], 1)
+        cy += 190
+    end
+    if #list == 0 then
+        vise.ui.draw_text(x + 18, cy, if #favs == 0 then "No cars yet (F4 > Garage)" else "Nothing in this tab", 0.55, 0.57, 0.62, 1)
+    end
+    for i = 1, rows do
+        local f = list[i]
+        local on = f.model == cur_name
+        if on then vise.ui.draw_rect(x + 8, cy - 3, w - 16, 22, ACCENT[1], ACCENT[2], ACCENT[3], 0.18, 4) end
+        vise.ui.draw_text(x + 18, cy, f.model, 1, 1, 1, if on then 1 else 0.85)
+        vise.ui.draw_text(x + w - 90, cy, string.upper(f.brand), 0.55, 0.57, 0.62, 1)
+        cy += 24
+    end
+end
 
 vise.ui.on_hud(function()
     if message ~= "" then
-        vise.ui.draw_rect(24, 24, 420, 36, 0.06, 0.06, 0.1, 0.7, 6)
-        vise.ui.draw_text(36, 32, message, 1, 1, 1, 1)
+        vise.ui.draw_rect(24, 24, 420, 36, 0.07, 0.075, 0.09, 0.92, 8)
+        vise.ui.draw_rect(24, 24, 3, 36, ACCENT[1], ACCENT[2], ACCENT[3], 1, 0)
+        vise.ui.draw_text(38, 32, message, 1, 1, 1, 1)
     end
-    if show_hud then
-        local y = 80
-        vise.ui.draw_rect(24, y - 8, 300, 24 + 22 * math.max(#favs, 1), 0.06, 0.06, 0.1, 0.7, 6)
-        if #favs == 0 then
-            vise.ui.draw_text(36, y, "No favourites yet (F4 > Addon Car Garage)", 1, 1, 1, 1)
-        end
-        for _, f in favs do
-            vise.ui.draw_text(36, y, string.format("%-8s %s", f.brand, f.model), 1, 1, 1, 1)
-            y += 22
-        end
-    end
+    if show_hud then draw_overlay() end
 end)
 
 vise.log("Addon Car Garage loaded. Press " .. key .. ".")
