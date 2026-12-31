@@ -1,0 +1,9 @@
+{
+  "name": "overheard",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "HubObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HubObject"] }]
+  // Secrets, set with `npx wrangler secret put NAME`:
+  //   SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET
+}
