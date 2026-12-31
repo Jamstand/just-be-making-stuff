@@ -31,7 +31,6 @@ struct RootView: View {
             if model.session == nil { WelcomeView(model: model) } else { FeedView(model: model) }
         }
         .tint(.tomato)
-        .foregroundStyle(Color.ink)
         .task(id: "\(phase == .active) \(model.session?.token ?? "")") {
             if phase == .active, model.session != nil { await model.watch() }
         }
